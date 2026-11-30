@@ -1,0 +1,12 @@
+*.jks
+*.keystore
+*.p12
+*.pfx
+keystore.properties
+key.properties
+*.pem
+out/
+build/
+*.apk
+*.zip
+*.txt.bak

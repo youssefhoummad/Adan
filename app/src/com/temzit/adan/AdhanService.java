@@ -1,0 +1,82 @@
+package com.temzit.adan;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.ServiceInfo;
+import android.content.res.AssetFileDescriptor;
+import android.media.AudioAttributes;
+import android.media.MediaPlayer;
+import android.net.Uri;
+import android.os.IBinder;
+
+public class AdhanService extends Service {
+    static final String CH = "adhan";
+    MediaPlayer mp;
+
+    static int rawFor(int id) {
+        if (id == 1) return R.raw.adhan_user;
+        return 0;
+    }
+
+    @Override public IBinder onBind(Intent i) { return null; }
+
+    @Override public int onStartCommand(Intent in, int flags, int startId) {
+        if (in != null && "stop".equals(in.getAction())) { stopSelf(); return START_NOT_STICKY; }
+        int prayer = in == null ? 0 : in.getIntExtra("prayer", 0);
+        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        NotificationChannel ch = new NotificationChannel(CH, "الأذان", NotificationManager.IMPORTANCE_DEFAULT);
+        ch.setSound(null, null);
+        ch.enableVibration(false);
+        nm.createNotificationChannel(ch);
+        PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent stop = PendingIntent.getService(this, 2, new Intent(this, AdhanService.class).setAction("stop"), PendingIntent.FLAG_IMMUTABLE);
+        Notification n = new Notification.Builder(this, CH)
+                .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+                .setContentTitle("حان وقت " + Cfg.PRAYERS[prayer])
+                .setContentText(Cfg.cityName(this))
+                .setContentIntent(open)
+                .addAction(new Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(this, android.R.drawable.ic_media_pause), "إيقاف", stop).build())
+                .setCategory(Notification.CATEGORY_ALARM)
+                .setOngoing(false).build();
+        if (android.os.Build.VERSION.SDK_INT >= 29)
+            startForeground(7, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
+        else startForeground(7, n);
+        int snd = Cfg.sound(this, prayer);
+        if (snd == 10 || snd == 0) { stopSelf(); return START_NOT_STICKY; }
+        try {
+            if (mp != null) mp.release();
+            mp = new MediaPlayer();
+            mp.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
+            if (snd == 9) {
+                String u = Cfg.customUri(this);
+                if (u == null) { stopSelf(); return START_NOT_STICKY; }
+                mp.setDataSource(this, Uri.parse(u));
+            } else {
+                AssetFileDescriptor fd = getResources().openRawResourceFd(rawFor(snd));
+                mp.setDataSource(fd.getFileDescriptor(), fd.getStartOffset(), fd.getLength());
+                fd.close();
+            }
+            mp.setOnCompletionListener(m -> stopSelf());
+            mp.setOnErrorListener((m, w, e) -> { stopSelf(); return true; });
+            mp.prepare();
+            float g = Cfg.gain(this);
+            mp.setVolume(g, g);
+            mp.start();
+        } catch (Exception e) {
+            stopSelf();
+        }
+        return START_NOT_STICKY;
+    }
+
+    @Override public void onDestroy() {
+        if (mp != null) { try { mp.release(); } catch (Exception e) { } mp = null; }
+        stopForeground(true);
+        super.onDestroy();
+    }
+}

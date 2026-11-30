@@ -1,0 +1,89 @@
+package com.temzit.adan;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.content.res.Configuration;
+import java.util.Locale;
+
+final class Cfg {
+    static final String[] PRAYERS = {"الفجر", "الشروق", "الظهر", "العصر", "المغرب", "العشاء"};
+    // sound ids: 0 none, 10 silent notification, 1..8 built-in, 9 custom file
+    static final String[] SOUND_NAMES = {"بدون", "تكبيرتان", "ملف من الجهاز", "إشعار صامت"};
+    static final int[] SOUND_IDS = {0, 1, 9, 10};
+    static final int[] ACCENTS = {0xFF183B35, 0xFFC19A62, 0xFF527A9A};
+    static final int[] ACCENTS_DARK = {0xFF5AA595, 0xFFCDA874, 0xFF7FA6C8};
+    static final int[] ACCENT_TEXT = {0xFF183B35, 0xFF94723A, 0xFF527A9A};
+    static final String[] ACCENT_NAMES = {"أخضر داكن", "ذهبي", "أزرق رمادي"};
+    static final String[] MONTHS = {"يناير", "فبراير", "مارس", "أبريل", "ماي", "يونيو", "يوليوز", "غشت", "شتنبر", "أكتوبر", "نونبر", "دجنبر"};
+    static final String[] DAYS = {"الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"};
+
+    static SharedPreferences p(Context c) { return c.getSharedPreferences("cfg", Context.MODE_PRIVATE); }
+
+    static int city(Context c) { return p(c).getInt("city", Cities.defaultIndex()); }
+    static void setCity(Context c, int i) { p(c).edit().putInt("city", i).apply(); }
+
+    /** {lat, lon, elev} for the chosen city or custom coordinates (city == -1). */
+    static double[] pos(Context c) {
+        int i = city(c);
+        if (i >= 0 && i < Cities.AR.length) return Cities.POS[i];
+        SharedPreferences s = p(c);
+        return new double[]{Double.longBitsToDouble(s.getLong("clat", Double.doubleToLongBits(31.6342))),
+                Double.longBitsToDouble(s.getLong("clon", Double.doubleToLongBits(-7.9999))),
+                Double.longBitsToDouble(s.getLong("celev", Double.doubleToLongBits(450)))};
+    }
+    static String cityName(Context c) {
+        int i = city(c);
+        return (i >= 0 && i < Cities.AR.length) ? Cities.AR[i] : "إحداثيات مخصصة";
+    }
+    static void setCustom(Context c, double lat, double lon, double elev) {
+        p(c).edit().putInt("city", -1).putLong("clat", Double.doubleToLongBits(lat))
+                .putLong("clon", Double.doubleToLongBits(lon)).putLong("celev", Double.doubleToLongBits(elev)).apply();
+    }
+
+    static int hijriAdj(Context c) { return p(c).getInt("hadj", 0); }
+    static void setHijriAdj(Context c, int v) { p(c).edit().putInt("hadj", v).apply(); }
+    static int accentIndex(Context c) { return Math.max(0, Math.min(2, p(c).getInt("acc2", 2))); }
+    static void setAccent(Context c, int i) { p(c).edit().putInt("acc2", i).apply(); }
+    static int iconIndex(Context c) { return Math.max(0, Math.min(2, p(c).getInt("icon2", 2))); }
+    static void setIcon(Context c, int i) {
+        p(c).edit().putInt("icon2", i).apply();
+        android.content.pm.PackageManager pm = c.getPackageManager();
+        for (int k = 0; k < 3; k++)
+            pm.setComponentEnabledSetting(new android.content.ComponentName(c, "com.temzit.adan.Icon" + k),
+                    k == i ? android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED : android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                    android.content.pm.PackageManager.DONT_KILL_APP);
+    }
+
+    static int soundRaw(Context c, int prayer) { return p(c).getInt("snd" + prayer, prayer == 1 ? 0 : 1); }
+    static boolean muted(Context c, int prayer) { return p(c).getBoolean("mute" + prayer, false); }
+    static void setMuted(Context c, int prayer, boolean m) { p(c).edit().putBoolean("mute" + prayer, m).apply(); }
+    /** Effective sound: a muted prayer keeps its notification but plays no adhan (id 10). */
+    static int sound(Context c, int prayer) {
+        int s = soundRaw(c, prayer);
+        return (s != 0 && muted(c, prayer)) ? 10 : s;
+    }
+    static void setSound(Context c, int prayer, int s) { p(c).edit().putInt("snd" + prayer, s).apply(); }
+    static String customUri(Context c) { return p(c).getString("customUri", null); }
+    static void setCustomUri(Context c, String u) { p(c).edit().putString("customUri", u).apply(); }
+
+    static String soundName(Context c, int id) {
+        for (int i = 0; i < SOUND_IDS.length; i++) if (SOUND_IDS[i] == id) return SOUND_NAMES[i];
+        return SOUND_NAMES[0];
+    }
+
+    static int volume(Context c) { return Math.max(10, Math.min(100, p(c).getInt("vol", 100))); }
+    static void setVolume(Context c, int v) { p(c).edit().putInt("vol", v).apply(); }
+    /** Player gain 0..1 from the slider: squared curve so the low half is finer. It only lowers the alarm-stream volume. */
+    static float gain(Context c) { float x = volume(c) / 100f; return x * x; }
+
+    static int theme(Context c) { return p(c).getInt("theme", 0); }
+    static void setTheme(Context c, int v) { p(c).edit().putInt("theme", v).apply(); }
+
+    static boolean dark(Context c) {
+        int th = theme(c);
+        if (th == 1) return false;
+        if (th == 2) return true;
+        return (c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+    }
+    static String two(int v) { return String.format(Locale.US, "%02d", v); }
+}
