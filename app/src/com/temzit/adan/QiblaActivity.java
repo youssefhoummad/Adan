@@ -109,11 +109,15 @@ public class QiblaActivity extends Activity implements SensorEventListener {
         root.addView(t);
         TextView c = ui.tv(Cfg.cityName(this) + "  " + String.format(Locale.US, "%.1f", bearing) + L.t(QiblaActivity.this, "° من الشمال"), 14, ui.sub, false);
         root.addView(c);
+        // Center the dial and its hint as one group in the space left below the header.
+        LinearLayout mid = ui.vbox();
+        mid.setGravity(Gravity.CENTER);
         dial = new Dial(this);
-        root.addView(dial, ui.lp(-1, ui.dp(ui.tablet() ? 440 : 340), 0, 0, 8, 0, 8));
+        mid.addView(dial, ui.lp(-1, ui.dp(ui.tablet() ? 440 : 340), 0, 0, 8, 0, 8));
         info = ui.tv("", 13, ui.sub, false);
         info.setGravity(Gravity.CENTER);
-        root.addView(info);
+        mid.addView(info);
+        root.addView(mid, ui.lp(-1, 0, 1, 0, 0, 0, 0));
         setContentView(ui.page(this, root, 2));
         sm = (SensorManager) getSystemService(SENSOR_SERVICE);
         rot = sm.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
