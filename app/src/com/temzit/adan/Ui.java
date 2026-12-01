@@ -79,7 +79,7 @@ final class Ui {
         scroll = sv;
         sv.addView(content);
         android.widget.FrameLayout frame = new android.widget.FrameLayout(c);
-        android.widget.FrameLayout.LayoutParams fp = new android.widget.FrameLayout.LayoutParams(tablet() ? dp(wide() ? 1000 : 680) : -1, -1, Gravity.CENTER_HORIZONTAL);
+        android.widget.FrameLayout.LayoutParams fp = new android.widget.FrameLayout.LayoutParams(tablet() ? dp(wide() ? 1100 : 600) : -1, -1, Gravity.CENTER_HORIZONTAL);
         if (tablet()) fp.width = Math.min(fp.width, c.getResources().getDisplayMetrics().widthPixels);
         frame.addView(sv, fp);
         outer.addView(frame, lp(-1, 0, 1, 0, 0, 0, 0));

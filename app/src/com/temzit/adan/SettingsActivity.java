@@ -252,7 +252,7 @@ public class SettingsActivity extends Activity {
         c6.addView(item(L.t(SettingsActivity.this, "الشكر والتراخيص"), L.t(SettingsActivity.this, "الأصوات وبيانات المدن"), v -> startActivity(new Intent(this, CreditsActivity.class))));
         c6.addView(item(L.en(this)?"Welcome tour":"جولة ترحيبية", "", v -> startActivity(new Intent(this,IntroActivity.class).putExtra("replay",true))));
         root.addView(c6);
-        if (ui.tablet()) {
+        if (ui.wide()) {
             LinearLayout columns=ui.hbox(), left=ui.vbox(), right=ui.vbox();
             columns.setGravity(Gravity.TOP);
             columns.addView(left,ui.lp(0,-2,1,0,0,12,0));

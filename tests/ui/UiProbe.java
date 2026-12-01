@@ -45,9 +45,21 @@ public class UiProbe extends Instrumentation {
     waitForIdleSync();
     Bitmap image=getUiAutomation().takeScreenshot();if(image==null)throw new AssertionError("No screenshot");
     try(FileOutputStream f=new FileOutputStream(new File(dir,config+"-"+lang+"-"+screen.getSimpleName()+".png"))){image.compress(Bitmap.CompressFormat.PNG,100,f);}
-    image.recycle();runOnMainSync(()->a.finish());waitForIdleSync();
+    image.recycle();
+    if(a instanceof IntroActivity){
+      IntroActivity intro=(IntroActivity)a;
+      for(int page=1;page<4;page++){
+        runOnMainSync(()->intro.move(1));waitForIdleSync();Thread.sleep(200);
+        Bitmap pic=getUiAutomation().takeScreenshot();
+        try(FileOutputStream f=new FileOutputStream(new File(dir,config+"-"+lang+"-Intro-page"+page+".png"))){pic.compress(Bitmap.CompressFormat.PNG,100,f);}pic.recycle();
+      }
+      getTargetContext().getSharedPreferences("cfg",0).edit().putBoolean("onboarding_done",false).commit();
+      runOnMainSync(()->intro.done());waitForIdleSync();
+      if(!Cfg.p(getTargetContext()).getBoolean("onboarding_done",false))throw new AssertionError("Intro flag not persisted");
+    }
+    runOnMainSync(()->a.finish());waitForIdleSync();
    }
-   result.putString("stream","PASS "+config+" "+lang+": 5 screens launched, root direction correct, screenshots saved\n");finish(Activity.RESULT_OK,result);
+   result.putString("stream","PASS "+config+" "+lang+": 6 screens launched, root direction correct, screenshots saved\n");finish(Activity.RESULT_OK,result);
   }catch(Throwable t){result.putString("stream","FAIL "+android.util.Log.getStackTraceString(t));finish(Activity.RESULT_CANCELED,result);}
  }
 }

@@ -62,10 +62,10 @@ public class CalendarActivity extends Activity {
         root.addView(top);
         root.addView(ui.space(16));
 
-        LinearLayout body = ui.tablet() ? ui.hbox() : ui.vbox();
+        LinearLayout body = ui.wide() ? ui.hbox() : ui.vbox();
         body.setGravity(Gravity.TOP);
         LinearLayout dates = ui.vbox(), prayers = ui.vbox();
-        if (ui.tablet()) {
+        if (ui.wide()) {
             body.addView(dates,ui.lp(0,-2,1,0,0,12,0)); body.addView(prayers,ui.lp(0,-2,1,12,0,0,0));
         } else { body.addView(dates); body.addView(prayers); }
         root.addView(body);

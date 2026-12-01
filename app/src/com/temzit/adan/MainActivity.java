@@ -55,10 +55,10 @@ public class MainActivity extends Activity {
         LinearLayout root = ui.vbox();
         root.setPadding(ui.dp(20), ui.dp(20), ui.dp(20), ui.dp(24));
 
-        LinearLayout body = ui.tablet() ? ui.hbox() : ui.vbox();
+        LinearLayout body = ui.wide() ? ui.hbox() : ui.vbox();
         body.setGravity(Gravity.TOP);
         LinearLayout overview = ui.vbox(), schedule = ui.vbox();
-        if (ui.tablet()) {
+        if (ui.wide()) {
             body.addView(overview, ui.lp(0,-2,1,0,0,12,0));
             body.addView(schedule, ui.lp(0,-2,1,12,0,0,0));
         } else { body.addView(overview); body.addView(schedule); }
