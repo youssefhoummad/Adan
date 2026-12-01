@@ -33,7 +33,7 @@ final class Cfg {
     }
     static String cityName(Context c) {
         int i = city(c);
-        return (i >= 0 && i < Cities.AR.length) ? Cities.AR[i] : "إحداثيات مخصصة";
+        return (i >= 0 && i < Cities.AR.length) ? (L.en(c) ? Cities.FR[i] : Cities.AR[i]) : L.t(c, "إحداثيات مخصصة");
     }
     static void setCustom(Context c, double lat, double lon, double elev) {
         p(c).edit().putInt("city", -1).putLong("clat", Double.doubleToLongBits(lat))
@@ -67,8 +67,8 @@ final class Cfg {
     static void setCustomUri(Context c, String u) { p(c).edit().putString("customUri", u).apply(); }
 
     static String soundName(Context c, int id) {
-        for (int i = 0; i < SOUND_IDS.length; i++) if (SOUND_IDS[i] == id) return SOUND_NAMES[i];
-        return SOUND_NAMES[0];
+        for (int i = 0; i < SOUND_IDS.length; i++) if (SOUND_IDS[i] == id) return L.t(c, SOUND_NAMES[i]);
+        return L.t(c, SOUND_NAMES[0]);
     }
 
     static int volume(Context c) { return Math.max(10, Math.min(100, p(c).getInt("vol", 100))); }

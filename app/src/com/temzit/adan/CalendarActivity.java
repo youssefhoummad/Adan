@@ -9,6 +9,7 @@ import android.widget.TextView;
 import java.util.Calendar;
 
 public class CalendarActivity extends Activity {
+    @Override protected void attachBaseContext(android.content.Context base) { super.attachBaseContext(L.wrap(base)); }
     // Week starts on Monday.
     static final String[] WD = {"إثن", "ثلا", "أرب", "خمس", "جمع", "سبت", "أحد"};
     Ui ui;
@@ -22,7 +23,10 @@ public class CalendarActivity extends Activity {
         sy = c.get(Calendar.YEAR);
         sm = c.get(Calendar.MONTH);
         sd = c.get(Calendar.DAY_OF_MONTH);
+        if(b!=null){sy=b.getInt("sy",sy);sm=b.getInt("sm",sm);sd=b.getInt("sd",sd);}
     }
+
+    @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out);out.putInt("sy",sy);out.putInt("sm",sm);out.putInt("sd",sd); }
 
     @Override protected void onResume() { super.onResume(); build(); refresh(); }
 
@@ -41,10 +45,10 @@ public class CalendarActivity extends Activity {
         root.setPadding(ui.dp(20), ui.dp(12), ui.dp(20), ui.dp(12));
 
         LinearLayout top = ui.hbox();
-        TextView title = ui.tv("التقويم", 22, ui.text, true);
+        TextView title = ui.tv(L.t(CalendarActivity.this, "التقويم"), 22, ui.text, true);
         title.setMinHeight(ui.dp(44));
         title.setGravity(Gravity.CENTER_VERTICAL);
-        TextView today = ui.tv("اليوم", 15, ui.accentTx, true);
+        TextView today = ui.tv(L.t(CalendarActivity.this, "اليوم"), 15, ui.accentTx, true);
         today.setGravity(Gravity.CENTER);
         today.setMinHeight(ui.dp(44));
         today.setMinWidth(ui.dp(56));
@@ -58,13 +62,20 @@ public class CalendarActivity extends Activity {
         root.addView(top);
         root.addView(ui.space(16));
 
+        LinearLayout body = ui.tablet() ? ui.hbox() : ui.vbox();
+        body.setGravity(Gravity.TOP);
+        LinearLayout dates = ui.vbox(), prayers = ui.vbox();
+        if (ui.tablet()) {
+            body.addView(dates,ui.lp(0,-2,1,0,0,12,0)); body.addView(prayers,ui.lp(0,-2,1,12,0,0,0));
+        } else { body.addView(dates); body.addView(prayers); }
+        root.addView(body);
         LinearLayout card = ui.vbox();
         card.setBackground(ui.shape(ui.card, 20));
         card.setPadding(ui.dp(8), ui.dp(8), ui.dp(8), ui.dp(8));
         LinearLayout head = ui.hbox();
         // Arabic reading order: the right side goes back, the left side goes forward.
-        TextView prev = navBtn("\u2192");
-        TextView next = navBtn("\u2190");
+        TextView prev = navBtn(L.en(this) ? "\u2190" : "\u2192");
+        TextView next = navBtn(L.en(this) ? "\u2192" : "\u2190");
         prev.setOnClickListener(v -> shift(-7));
         next.setOnClickListener(v -> shift(7));
         LinearLayout mid = ui.vbox();
@@ -81,16 +92,16 @@ public class CalendarActivity extends Activity {
         card.addView(head);
         grid = ui.hbox();
         card.addView(grid);
-        root.addView(card);
+        dates.addView(card);
         root.addView(ui.space(16));
 
         selG = ui.tv("", 17, ui.text, true);
         selH = ui.tv("", 13, ui.sub, false);
-        root.addView(selG);
-        root.addView(selH);
+        prayers.addView(selG);
+        prayers.addView(selH);
         root.addView(ui.space(8));
         timesBox = ui.vbox();
-        root.addView(timesBox);
+        prayers.addView(timesBox);
         setContentView(ui.page(this, root, 1));
     }
 
@@ -105,16 +116,16 @@ public class CalendarActivity extends Activity {
 
     String hijriText(int y, int m, int d) {
         int[] hj = Hijri.fromGregorian(y, m, d, Cfg.hijriAdj(this));
-        return hj[2] + " " + Hijri.MONTHS[hj[1] - 1] + " " + hj[0] + " هـ";
+        return hj[2] + " " + L.t(this, Hijri.MONTHS[hj[1] - 1]) + " " + hj[0] + L.t(CalendarActivity.this, " هـ");
     }
 
     void refresh() {
         Calendar sel = Calendar.getInstance();
         sel.clear();
         sel.set(sy, sm, sd, 12, 0, 0);
-        monthTitle.setText(Cfg.MONTHS[sm] + " " + sy);
+        monthTitle.setText(L.t(this, Cfg.MONTHS[sm]) + " " + sy);
         int[] h = Hijri.fromGregorian(sy, sm + 1, sd, Cfg.hijriAdj(this));
-        monthSub.setText(Hijri.MONTHS[h[1] - 1] + " " + h[0] + " هـ");
+        monthSub.setText(L.t(this, Hijri.MONTHS[h[1] - 1]) + " " + h[0] + L.t(CalendarActivity.this, " هـ"));
 
         Calendar start = (Calendar) sel.clone();
         start.add(Calendar.DAY_OF_MONTH, -((sel.get(Calendar.DAY_OF_WEEK) + 5) % 7)); // Monday
@@ -129,11 +140,11 @@ public class CalendarActivity extends Activity {
             int[] hj = Hijri.fromGregorian(yy, mm + 1, dd, Cfg.hijriAdj(this));
             LinearLayout c = ui.vbox();
             c.setGravity(Gravity.CENTER);
-            TextView w = ui.tv(WD[i], 12, isSel ? ui.onAccent : ui.sub, false);
+            TextView w = ui.tv(L.t(this, WD[i]), 12, isSel ? ui.onAccent : ui.sub, false);
             w.setGravity(Gravity.CENTER);
             TextView g = ui.tv(String.valueOf(dd), 17, isSel ? ui.onAccent : (isToday ? ui.accentTx : ui.text), isSel || isToday);
             g.setGravity(Gravity.CENTER);
-            TextView hh = ui.tv(String.valueOf(hj[2]), 11, isSel ? 0xCCFFFFFF : ui.sub, false);
+            TextView hh = ui.tv(String.valueOf(hj[2]), 11, isSel ? ui.onAccent : ui.sub, false);
             hh.setGravity(Gravity.CENTER);
             c.addView(w); c.addView(g); c.addView(hh);
             if (isSel) c.setBackground(ui.shape(ui.accent, 14));
@@ -144,7 +155,7 @@ public class CalendarActivity extends Activity {
             grid.addView(c, ui.lp(0, -2, 1, 2, 4, 2, 6));
         }
 
-        selG.setText(Cfg.DAYS[sel.get(Calendar.DAY_OF_WEEK) - 1] + " " + sd + " " + Cfg.MONTHS[sm] + " " + sy);
+        selG.setText(L.t(this, Cfg.DAYS[sel.get(Calendar.DAY_OF_WEEK) - 1]) + " " + sd + " " + L.t(this, Cfg.MONTHS[sm]) + " " + sy);
         selH.setText(hijriText(sy, sm + 1, sd) + "  ·  " + Cfg.cityName(this));
         long[] t = Alarms.day(this, sel);
         timesBox.removeAllViews();
@@ -153,7 +164,7 @@ public class CalendarActivity extends Activity {
             r.setBackground(ui.shape(ui.card, 20));
             r.setPadding(ui.dp(20), ui.dp(18), ui.dp(20), ui.dp(18));
             r.setMinimumHeight(ui.dp(64));
-            TextView n = ui.tv(Cfg.PRAYERS[i], 18, ui.text, false);
+            TextView n = ui.tv(L.t(this, Cfg.PRAYERS[i]), 18, ui.text, false);
             n.setTypeface(Ui.medium());
             Calendar x = Calendar.getInstance();
             x.setTimeInMillis(t[i]);

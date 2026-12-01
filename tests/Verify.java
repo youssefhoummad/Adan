@@ -1,4 +1,4 @@
-package ma.awqat.salat;
+package com.temzit.adan;
 import java.nio.file.*; import java.util.*;
 public class Verify { public static void main(String[] a) throws Exception {
   String[] nm={"fajr","sunrise","dhuhr","asr","maghrib","isha"};
@@ -10,6 +10,6 @@ public class Verify { public static void main(String[] a) throws Exception {
   for(Map.Entry<String,int[]> e:mx.entrySet()) System.out.println(e.getKey()+" max err "+Arrays.toString(e.getValue()));
   System.out.println("ALL max "+Arrays.toString(all)+" n="+n); StringBuilder s=new StringBuilder(); for(int i=0;i<6;i++) s.append(nm[i]+" mean "+String.format("%.2f",sum[i]/n)+"; "); System.out.println(s);
   int[] h=Hijri.fromGregorian(2026,10,13,0); System.out.println("hijri 2026-10-13 tabular: "+Arrays.toString(h)+" (ministry table: 1 Jumada I 1448 = month 5)");
-  h=Hijri.fromGregorian(2025,5,29,0); System.out.println("hijri 2026-05-29: "+Arrays.toString(h)+" (ministry: 1 Dhul Hijja 1447 = month 12)");
+  h=Hijri.fromGregorian(2025,5,29,0); System.out.println("hijri 2025-05-29: "+Arrays.toString(h)+" (ministry: 1 Dhul Hijja 1446 = month 12)");
   System.out.println("qibla Marrakech "+PrayerCalc.qibla(31.6342,-7.9999));
 }}

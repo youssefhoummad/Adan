@@ -24,6 +24,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class SettingsActivity extends Activity {
+    @Override protected void attachBaseContext(android.content.Context base) { super.attachBaseContext(L.wrap(base)); }
     static final int REQ_FILE = 11;
     Ui ui;
     int scrollY = 0;
@@ -75,9 +76,9 @@ public class SettingsActivity extends Activity {
         int cur = Cfg.soundRaw(a, prayer);
         for (int i = 0; i < Cfg.SOUND_IDS.length; i++) if (Cfg.SOUND_IDS[i] == cur) sel[0] = i;
         AlertDialog.Builder b = new AlertDialog.Builder(a);
-        b.setTitle("تنبيه " + Cfg.PRAYERS[prayer]);
-        b.setSingleChoiceItems(Cfg.SOUND_NAMES, sel[0], (d, which) -> { sel[0] = which; play(a, Cfg.SOUND_IDS[which]); });
-        b.setPositiveButton("اختيار", (d, w) -> {
+        b.setTitle(L.t(a, "تنبيه ") + L.t(a, Cfg.PRAYERS[prayer]));
+        b.setSingleChoiceItems(L.array(a, Cfg.SOUND_NAMES), sel[0], (d, which) -> { sel[0] = which; play(a, Cfg.SOUND_IDS[which]); });
+        b.setPositiveButton(L.t(a, "اختيار"), (d, w) -> {
             stopPreview();
             int id = Cfg.SOUND_IDS[sel[0]];
             if (id == 9) {
@@ -92,7 +93,7 @@ public class SettingsActivity extends Activity {
             Alarms.scheduleNext(a);
             if (done != null) done.run();
         });
-        b.setNegativeButton("إلغاء", null);
+        b.setNegativeButton(L.t(a, "إلغاء"), null);
         b.setOnDismissListener(d -> stopPreview());
         b.show();
     }
@@ -120,6 +121,8 @@ public class SettingsActivity extends Activity {
         TextView t = ui.tv(title, 16, ui.text, false);
         TextView v = ui.tv(value, 14, ui.sub, false);
         r.addView(t, ui.lp(0, -2, 1, 0, 0, 0, 0));
+        v.setMaxWidth(ui.dp(ui.tablet() ? 240 : 154));
+        v.setGravity(Gravity.END);
         r.addView(v);
         if (l != null) r.setOnClickListener(l);
         return r;
@@ -128,21 +131,26 @@ public class SettingsActivity extends Activity {
     void build() {
         LinearLayout root = ui.vbox();
         root.setPadding(ui.dp(20), ui.dp(20), ui.dp(20), ui.dp(28));
-        TextView title = ui.tv("الإعدادات", 22, ui.text, true);
+        TextView title = ui.tv(L.t(SettingsActivity.this, "الإعدادات"), 22, ui.text, true);
         title.setPadding(0, ui.dp(8), 0, ui.dp(8));
         root.addView(title);
 
-        root.addView(sectionTitle("المدينة"));
+        root.addView(sectionTitle(L.en(this) ? "Language" : "اللغة"));
+        LinearLayout lang = ui.cardBox();
+        lang.addView(item("العربية", !L.en(this) ? "✓" : "", v -> chooseLanguage("ar")));
+        lang.addView(item("English", L.en(this) ? "✓" : "", v -> chooseLanguage("en")));
+        root.addView(lang);
+        root.addView(sectionTitle(L.t(SettingsActivity.this, "المدينة")));
         LinearLayout c1 = ui.cardBox();
-        c1.addView(item("المدينة", Cfg.cityName(this), v -> pickCity()));
-        c1.addView(item("إحداثيات مخصصة", "خط العرض والطول والارتفاع", v -> customCoords()));
+        c1.addView(item(L.t(SettingsActivity.this, "المدينة"), Cfg.cityName(this), v -> pickCity()));
+        c1.addView(item(L.t(SettingsActivity.this, "إحداثيات مخصصة"), L.t(SettingsActivity.this, "خط العرض والطول والارتفاع"), v -> customCoords()));
         root.addView(c1);
 
-        root.addView(sectionTitle("التاريخ الهجري"));
+        root.addView(sectionTitle(L.t(SettingsActivity.this, "التاريخ الهجري")));
         LinearLayout c2 = ui.cardBox();
         LinearLayout hr = ui.hbox();
         hr.setPadding(ui.dp(4), ui.dp(8), ui.dp(4), ui.dp(8));
-        TextView ht = ui.tv("تعديل التاريخ الهجري (بالأيام)", 16, ui.text, false);
+        TextView ht = ui.tv(L.t(SettingsActivity.this, "تعديل التاريخ الهجري (بالأيام)"), 16, ui.text, false);
         TextView minus = step("−"), plus = step("+");
         TextView val = ui.tv((Cfg.hijriAdj(this) > 0 ? "+" : "") + Cfg.hijriAdj(this), 18, ui.text, true);
         val.setTextDirection(View.TEXT_DIRECTION_LTR);
@@ -154,18 +162,18 @@ public class SettingsActivity extends Activity {
         hr.addView(val, ui.lp(ui.dp(44), -2, 0, 0, 0, 0, 0));
         hr.addView(minus, new LinearLayout.LayoutParams(ui.dp(44), ui.dp(44)));
         c2.addView(hr);
-        c2.addView(ui.tv("المغرب يعتمد رؤية الهلال، لذلك قد يختلف الشهر الهجري يوماً عن الحساب. عدّل اليوم بعد إعلان وزارة الأوقاف.", 12, ui.sub, false));
+        c2.addView(ui.tv(L.t(SettingsActivity.this, "المغرب يعتمد رؤية الهلال، لذلك قد يختلف الشهر الهجري يوماً عن الحساب. عدّل اليوم بعد إعلان وزارة الأوقاف."), 12, ui.sub, false));
         root.addView(c2);
 
-        root.addView(sectionTitle("التنبيه والأذان لكل صلاة"));
+        root.addView(sectionTitle(L.t(SettingsActivity.this, "التنبيه والأذان لكل صلاة")));
         LinearLayout c3 = ui.cardBox();
         for (int i = 0; i < 6; i++) {
             final int idx = i;
             int s = Cfg.soundRaw(this, i);
-            c3.addView(item(Cfg.PRAYERS[i], s == 0 ? "بدون" : Cfg.soundName(this, s) + (Cfg.muted(this, i) ? " (مكتوم)" : ""), v -> pickSound(this, idx, this::build)));
+            c3.addView(item(L.t(this, Cfg.PRAYERS[i]), s == 0 ? L.t(SettingsActivity.this, "بدون") : Cfg.soundName(this, s) + (Cfg.muted(this, i) ? L.t(SettingsActivity.this, " (مكتوم)") : ""), v -> pickSound(this, idx, this::build)));
         }
         root.addView(c3);
-        root.addView(sectionTitle("مستوى صوت الأذان"));
+        root.addView(sectionTitle(L.t(SettingsActivity.this, "مستوى صوت الأذان")));
         LinearLayout cv = ui.cardBox();
         TextView vl = ui.tv(Cfg.volume(this) + "%", 16, ui.text, true);
         vl.setTextDirection(View.TEXT_DIRECTION_LTR);
@@ -187,24 +195,24 @@ public class SettingsActivity extends Activity {
         vr.addView(sb, ui.lp(0, -2, 1, 0, 0, 12, 0));
         vr.addView(vl, ui.lp(ui.dp(52), -2, 0, 0, 0, 0, 0));
         cv.addView(vr);
-        cv.addView(ui.tv("يعمل على مستوى صوت المنبّه في الهاتف: يخفّض الأذان ولا يرفعه فوق ما يسمح به الهاتف. عند ترك الشريط يُسمَع الصوت للمعاينة.", 12, ui.sub, false));
+        cv.addView(ui.tv(L.t(SettingsActivity.this, "يعمل على مستوى صوت المنبّه في الهاتف: يخفّض الأذان ولا يرفعه فوق ما يسمح به الهاتف. عند ترك الشريط يُسمَع الصوت للمعاينة."), 12, ui.sub, false));
         root.addView(cv);
 
-        TextView hint = ui.tv("الأذان يُشغَّل بصوت المنبّه. لاستعمال ملف خاص (مثل أذان مغربي تملكه) اختر «ملف من الجهاز».", 12, ui.sub, false);
+        TextView hint = ui.tv(L.t(SettingsActivity.this, "الأذان يُشغَّل بصوت المنبّه. لاستعمال ملف خاص (مثل أذان مغربي تملكه) اختر «ملف من الجهاز»."), 12, ui.sub, false);
         hint.setPadding(ui.dp(4), ui.dp(6), ui.dp(4), 0);
         root.addView(hint);
 
-        root.addView(sectionTitle("لون التطبيق"));
+        root.addView(sectionTitle(L.t(SettingsActivity.this, "لون التطبيق")));
         root.addView(dots(true));
-        root.addView(sectionTitle("لون الأيقونة"));
+        root.addView(sectionTitle(L.t(SettingsActivity.this, "لون الأيقونة")));
         root.addView(dots(false));
-        TextView ih = ui.tv("بعد تغيير لون الأيقونة قد تتأخر الشاشة الرئيسية للهاتف قليلاً في تحديثها، وقد يُغلق التطبيق مرة واحدة.", 12, ui.sub, false);
+        TextView ih = ui.tv(L.t(SettingsActivity.this, "بعد تغيير لون الأيقونة قد تتأخر الشاشة الرئيسية للهاتف قليلاً في تحديثها، وقد يُغلق التطبيق مرة واحدة."), 12, ui.sub, false);
         ih.setPadding(ui.dp(4), ui.dp(6), ui.dp(4), 0);
         root.addView(ih);
 
-        root.addView(sectionTitle("المظهر"));
+        root.addView(sectionTitle(L.t(SettingsActivity.this, "المظهر")));
         LinearLayout c4 = ui.cardBox();
-        String[] tn = {"تلقائي (حسب النظام)", "فاتح", "داكن"};
+        String[] tn = {L.t(SettingsActivity.this, "تلقائي (حسب النظام)"), L.t(SettingsActivity.this, "فاتح"), L.t(SettingsActivity.this, "داكن")};
         for (int i = 0; i < 3; i++) {
             final int idx = i;
             boolean on = Cfg.theme(this) == i;
@@ -220,29 +228,44 @@ public class SettingsActivity extends Activity {
         }
         root.addView(c4);
 
-        root.addView(sectionTitle("عمل الأذان في الخلفية"));
+        root.addView(sectionTitle(L.t(SettingsActivity.this, "عمل الأذان في الخلفية")));
         LinearLayout c5 = ui.cardBox();
         boolean batOk = ((android.os.PowerManager) getSystemService(POWER_SERVICE)).isIgnoringBatteryOptimizations(getPackageName());
         boolean notOk = ((android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE)).areNotificationsEnabled();
-        c5.addView(item("العمل في الخلفية", batOk ? "يعمل في الخلفية بكفاءة" : "يحتاج", v -> {
+        c5.addView(item(L.t(SettingsActivity.this, "العمل في الخلفية"), batOk ? L.t(SettingsActivity.this, "يعمل في الخلفية بكفاءة") : L.t(SettingsActivity.this, "يحتاج"), v -> {
             try { startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)); }
             catch (Exception e) { startActivity(new Intent(Settings.ACTION_SETTINGS)); }
         }));
-        c5.addView(item("الإشعارات", notOk ? "مفعّلة وتعمل" : "يحتاج", v -> {
+        c5.addView(item(L.t(SettingsActivity.this, "الإشعارات"), notOk ? L.t(SettingsActivity.this, "مفعّلة وتعمل") : L.t(SettingsActivity.this, "يحتاج"), v -> {
             try { startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName())); }
             catch (Exception e) { startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))); }
         }));
-        c5.addView(item("معلومات التطبيق", "التشغيل التلقائي والصلاحيات", v ->
+        c5.addView(item(L.t(SettingsActivity.this, "معلومات التطبيق"), L.t(SettingsActivity.this, "التشغيل التلقائي والصلاحيات"), v ->
                 startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())))));
         root.addView(c5);
-        TextView xi = ui.tv("في هواتف شاومي: فعّل «التشغيل التلقائي» وغيّر توفير البطارية إلى «بلا قيود» حتى لا يوقف النظام التنبيه.", 12, ui.sub, false);
+        TextView xi = ui.tv(L.t(SettingsActivity.this, "في هواتف شاومي: فعّل «التشغيل التلقائي» وغيّر توفير البطارية إلى «بلا قيود» حتى لا يوقف النظام التنبيه."), 12, ui.sub, false);
         xi.setPadding(ui.dp(4), ui.dp(6), ui.dp(4), 0);
         root.addView(xi);
 
-        root.addView(sectionTitle("حول"));
+        root.addView(sectionTitle(L.t(SettingsActivity.this, "حول")));
         LinearLayout c6 = ui.cardBox();
-        c6.addView(item("الشكر والتراخيص", "الأصوات وبيانات المدن", v -> startActivity(new Intent(this, CreditsActivity.class))));
+        c6.addView(item(L.t(SettingsActivity.this, "الشكر والتراخيص"), L.t(SettingsActivity.this, "الأصوات وبيانات المدن"), v -> startActivity(new Intent(this, CreditsActivity.class))));
+        c6.addView(item(L.en(this)?"Welcome tour":"جولة ترحيبية", "", v -> startActivity(new Intent(this,IntroActivity.class).putExtra("replay",true))));
         root.addView(c6);
+        if (ui.tablet()) {
+            LinearLayout columns=ui.hbox(), left=ui.vbox(), right=ui.vbox();
+            columns.setGravity(Gravity.TOP);
+            columns.addView(left,ui.lp(0,-2,1,0,0,12,0));
+            columns.addView(right,ui.lp(0,-2,1,12,0,0,0));
+            java.util.ArrayList<View> children=new java.util.ArrayList<>();
+            for(int k=1;k<root.getChildCount();k++) children.add(root.getChildAt(k));
+            boolean appearance=false;
+            for(View v:children) {
+                if(v instanceof TextView && ((TextView)v).getText().toString().equals(L.t(this,"لون التطبيق"))) appearance=true;
+                root.removeView(v); (appearance?right:left).addView(v);
+            }
+            root.addView(columns);
+        }
         setContentView(ui.page(this, root, 3));
         final android.widget.ScrollView sc = ui.scroll;
         final int keep = scrollY;
@@ -250,6 +273,11 @@ public class SettingsActivity extends Activity {
         if (keep > 0) sc.post(() -> sc.scrollTo(0, keep));
     }
 
+    void chooseLanguage(String lang) {
+        if (Cfg.p(this).getString("language","ar").equals(lang)) return;
+        Cfg.p(this).edit().putString("language",lang).apply();
+        recreate();
+    }
     TextView step(String sym) {
         TextView t = ui.tv(sym, 22, ui.accentTx, true);
         t.setGravity(Gravity.CENTER);
@@ -278,7 +306,7 @@ public class SettingsActivity extends Activity {
             g.setStroke(ui.dp(cur == i ? 3 : 1), cur == i ? ui.text : ui.tint(ui.sub, 0.5f));
             dot.setBackground(g);
             col.addView(dot, new LinearLayout.LayoutParams(ui.dp(44), ui.dp(44)));
-            TextView nm = ui.tv(Cfg.ACCENT_NAMES[i], 12, cur == i ? ui.text : ui.sub, cur == i);
+            TextView nm = ui.tv(L.t(this, Cfg.ACCENT_NAMES[i]), 12, cur == i ? ui.text : ui.sub, cur == i);
             nm.setGravity(Gravity.CENTER);
             nm.setPadding(0, ui.dp(4), 0, 0);
             col.addView(nm);
@@ -297,9 +325,9 @@ public class SettingsActivity extends Activity {
         final List<String> labels = new ArrayList<>();
         LinearLayout box = ui.vbox();
         EditText q = new EditText(this);
-        q.setHint("بحث");
+        q.setHint(L.t(SettingsActivity.this, "بحث"));
         q.setSingleLine();
-        q.setTextDirection(View.TEXT_DIRECTION_RTL);
+        q.setTextDirection(L.en(this) ? View.TEXT_DIRECTION_LTR : View.TEXT_DIRECTION_RTL);
         ListView lv = new ListView(this);
         ArrayAdapter<String> ad = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, labels);
         lv.setAdapter(ad);
@@ -310,7 +338,7 @@ public class SettingsActivity extends Activity {
             String f = q.getText().toString().trim().toLowerCase();
             idx.clear(); labels.clear();
             for (int i = 0; i < Cities.AR.length; i++)
-                if (f.isEmpty() || Cities.AR[i].contains(f) || Cities.FR[i].toLowerCase().contains(f)) { idx.add(i); labels.add(Cities.AR[i]); }
+                if (f.isEmpty() || Cities.AR[i].contains(f) || Cities.FR[i].toLowerCase().contains(f)) { idx.add(i); labels.add(L.en(this) ? Cities.FR[i] : Cities.AR[i]); }
             ad.notifyDataSetChanged();
         };
         fill.run();
@@ -319,7 +347,7 @@ public class SettingsActivity extends Activity {
             public void onTextChanged(CharSequence s, int a, int b, int c) { fill.run(); }
             public void afterTextChanged(Editable s) { }
         });
-        AlertDialog d = new AlertDialog.Builder(this).setTitle("اختر المدينة").setView(box).setNegativeButton("إلغاء", null).create();
+        AlertDialog d = new AlertDialog.Builder(this).setTitle(L.t(SettingsActivity.this, "اختر المدينة")).setView(box).setNegativeButton(L.t(SettingsActivity.this, "إلغاء"), null).create();
         lv.setOnItemClickListener((p, v, pos, id) -> {
             Cfg.setCity(this, idx.get(pos));
             Alarms.scheduleNext(this);
@@ -333,12 +361,12 @@ public class SettingsActivity extends Activity {
         double[] p = Cfg.pos(this);
         LinearLayout box = ui.vbox();
         box.setPadding(ui.dp(20), ui.dp(8), ui.dp(20), 0);
-        EditText la = field("خط العرض (مثال 31.6342)", String.valueOf(p[0]));
-        EditText lo = field("خط الطول (مثال -7.9999)", String.valueOf(p[1]));
-        EditText el = field("الارتفاع بالأمتار", String.valueOf(Math.round(p[2])));
+        EditText la = field(L.t(SettingsActivity.this, "خط العرض (مثال 31.6342)"), String.valueOf(p[0]));
+        EditText lo = field(L.t(SettingsActivity.this, "خط الطول (مثال -7.9999)"), String.valueOf(p[1]));
+        EditText el = field(L.t(SettingsActivity.this, "الارتفاع بالأمتار"), String.valueOf(Math.round(p[2])));
         box.addView(la); box.addView(lo); box.addView(el);
-        new AlertDialog.Builder(this).setTitle("إحداثيات مخصصة").setView(box)
-                .setPositiveButton("حفظ", (d, w) -> {
+        new AlertDialog.Builder(this).setTitle(L.t(SettingsActivity.this, "إحداثيات مخصصة")).setView(box)
+                .setPositiveButton(L.t(SettingsActivity.this, "حفظ"), (d, w) -> {
                     try {
                         double a = Double.parseDouble(la.getText().toString().trim());
                         double b = Double.parseDouble(lo.getText().toString().trim());
@@ -347,8 +375,8 @@ public class SettingsActivity extends Activity {
                         Cfg.setCustom(this, a, b, e);
                         Alarms.scheduleNext(this);
                         build();
-                    } catch (Exception ex) { Toast.makeText(this, "قيم غير صالحة", Toast.LENGTH_SHORT).show(); }
-                }).setNegativeButton("إلغاء", null).show();
+                    } catch (Exception ex) { Toast.makeText(this, L.t(SettingsActivity.this, "قيم غير صالحة"), Toast.LENGTH_SHORT).show(); }
+                }).setNegativeButton(L.t(SettingsActivity.this, "إلغاء"), null).show();
     }
 
     EditText field(String hint, String v) {

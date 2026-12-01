@@ -29,7 +29,7 @@ public class AdhanService extends Service {
         if (in != null && "stop".equals(in.getAction())) { stopSelf(); return START_NOT_STICKY; }
         int prayer = in == null ? 0 : in.getIntExtra("prayer", 0);
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-        NotificationChannel ch = new NotificationChannel(CH, "الأذان", NotificationManager.IMPORTANCE_DEFAULT);
+        NotificationChannel ch = new NotificationChannel(CH, L.t(AdhanService.this, "الأذان"), NotificationManager.IMPORTANCE_DEFAULT);
         ch.setSound(null, null);
         ch.enableVibration(false);
         nm.createNotificationChannel(ch);
@@ -37,10 +37,10 @@ public class AdhanService extends Service {
         PendingIntent stop = PendingIntent.getService(this, 2, new Intent(this, AdhanService.class).setAction("stop"), PendingIntent.FLAG_IMMUTABLE);
         Notification n = new Notification.Builder(this, CH)
                 .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-                .setContentTitle("حان وقت " + Cfg.PRAYERS[prayer])
+                .setContentTitle(L.t(AdhanService.this, "حان وقت ") + L.t(this, Cfg.PRAYERS[prayer]))
                 .setContentText(Cfg.cityName(this))
                 .setContentIntent(open)
-                .addAction(new Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(this, android.R.drawable.ic_media_pause), "إيقاف", stop).build())
+                .addAction(new Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(this, android.R.drawable.ic_media_pause), L.t(AdhanService.this, "إيقاف"), stop).build())
                 .setCategory(Notification.CATEGORY_ALARM)
                 .setOngoing(false).build();
         if (android.os.Build.VERSION.SDK_INT >= 29)

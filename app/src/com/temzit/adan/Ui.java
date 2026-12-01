@@ -41,7 +41,8 @@ final class Ui {
     int dp(float v) { return Math.round(v * c.getResources().getDisplayMetrics().density); }
 
     void rtl(Activity a) {
-        a.getWindow().getDecorView().setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        a.setRequestedOrientation(c.getResources().getConfiguration().smallestScreenWidthDp >= 600 ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+        a.getWindow().getDecorView().setLayoutDirection(L.en(c) ? View.LAYOUT_DIRECTION_LTR : View.LAYOUT_DIRECTION_RTL);
         a.getWindow().setStatusBarColor(bg);
         a.getWindow().setNavigationBarColor(bg);
         int f = dark ? 0 : (View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | (android.os.Build.VERSION.SDK_INT >= 26 ? View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR : 0));
@@ -55,7 +56,7 @@ final class Ui {
         t.setTextColor(color);
         if (bold) t.setTypeface(semibold());
         t.setFontFeatureSettings("tnum");
-        t.setTextDirection(View.TEXT_DIRECTION_RTL);
+        t.setTextDirection(L.en(c) ? View.TEXT_DIRECTION_LTR : View.TEXT_DIRECTION_RTL);
         return t;
     }
 
@@ -68,6 +69,8 @@ final class Ui {
     }
 
     /** Page = scrollable content above the bottom navigation bar. tab: 0 times, 1 calendar, 2 qibla, 3 settings. */
+    boolean tablet() { return c.getResources().getConfiguration().screenWidthDp >= 600; }
+    boolean wide() { return c.getResources().getConfiguration().screenWidthDp >= 840; }
     View page(Activity a, View content, int tab) {
         LinearLayout outer = vbox();
         outer.setBackgroundColor(bg);
@@ -75,14 +78,18 @@ final class Ui {
         sv.setFillViewport(true);
         scroll = sv;
         sv.addView(content);
-        outer.addView(sv, lp(-1, 0, 1, 0, 0, 0, 0));
+        android.widget.FrameLayout frame = new android.widget.FrameLayout(c);
+        android.widget.FrameLayout.LayoutParams fp = new android.widget.FrameLayout.LayoutParams(tablet() ? dp(wide() ? 1000 : 680) : -1, -1, Gravity.CENTER_HORIZONTAL);
+        if (tablet()) fp.width = Math.min(fp.width, c.getResources().getDisplayMetrics().widthPixels);
+        frame.addView(sv, fp);
+        outer.addView(frame, lp(-1, 0, 1, 0, 0, 0, 0));
         View line = new View(c);
         line.setBackgroundColor(tint(sub, 0.25f));
         outer.addView(line, lp(-1, 1, 0, 0, 0, 0, 0));
         LinearLayout nav = new LinearLayout(c);
         nav.setOrientation(LinearLayout.HORIZONTAL);
         nav.setBackgroundColor(card);
-        String[] names = {"المواقيت", "التقويم", "القبلة", "الإعدادات"};
+        String[] names = {L.t(c, "المواقيت"), L.t(c, "التقويم"), L.t(c, "القبلة"), L.t(c, "الإعدادات")};
         int[] icons = {R.drawable.ic_clock, R.drawable.ic_calendar, R.drawable.ic_compass, R.drawable.ic_sliders};
         int[] iconsF = {R.drawable.ic_clock_f, R.drawable.ic_calendar_f, R.drawable.ic_compass_f, R.drawable.ic_sliders_f};
         Class<?>[] cls = {MainActivity.class, CalendarActivity.class, QiblaActivity.class, SettingsActivity.class};
@@ -109,7 +116,8 @@ final class Ui {
                 if (tab != 0 && idx != 0) a.finish();
                 a.overridePendingTransition(0, 0);
             });
-            nav.addView(item, lp(0, dp(56), 1, 0, 0, 0, 0));
+            nav.addView(item, lp(0, -2, 1, 0, 0, 0, 0));
+            item.setMinimumHeight(dp(64));
         }
         outer.addView(nav);
         return outer;

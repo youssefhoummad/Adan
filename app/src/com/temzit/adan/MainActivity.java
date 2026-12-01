@@ -15,6 +15,7 @@ import java.util.Calendar;
 import java.util.Locale;
 
 public class MainActivity extends Activity {
+    @Override protected void attachBaseContext(android.content.Context base) { super.attachBaseContext(L.wrap(base)); }
     Ui ui;
     int dayOffset = 0;
     TextView city, gDate, hDate, nextName, nextTime, countdown;
@@ -29,12 +30,16 @@ public class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        if (!Cfg.p(this).getBoolean("onboarding_done",false)) {
+            startActivity(new Intent(this,IntroActivity.class));finish();return;
+        }
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != 0)
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1);
     }
 
     @Override protected void onResume() {
         super.onResume();
+        if(isFinishing())return;
         build();
         refresh();
         Alarms.scheduleNext(this);
@@ -50,42 +55,50 @@ public class MainActivity extends Activity {
         LinearLayout root = ui.vbox();
         root.setPadding(ui.dp(20), ui.dp(20), ui.dp(20), ui.dp(24));
 
+        LinearLayout body = ui.tablet() ? ui.hbox() : ui.vbox();
+        body.setGravity(Gravity.TOP);
+        LinearLayout overview = ui.vbox(), schedule = ui.vbox();
+        if (ui.tablet()) {
+            body.addView(overview, ui.lp(0,-2,1,0,0,12,0));
+            body.addView(schedule, ui.lp(0,-2,1,12,0,0,0));
+        } else { body.addView(overview); body.addView(schedule); }
+        root.addView(body);
         city = ui.tv("", 22, ui.text, true);
         city.setMinHeight(ui.dp(44));
         city.setGravity(Gravity.CENTER_VERTICAL);
         city.setOnClickListener(v -> startActivity(new Intent(this, SettingsActivity.class).putExtra("pickCity", true)));
-        root.addView(city);
+        overview.addView(city);
         gDate = ui.tv("", 14, ui.sub, false);
         hDate = ui.tv("", 14, ui.sub, false);
-        root.addView(gDate);
-        root.addView(hDate);
-        root.addView(ui.space(24));
+        overview.addView(gDate);
+        overview.addView(hDate);
+        overview.addView(ui.space(24));
 
         LinearLayout nc = ui.vbox();
         nc.setBackground(ui.shape(ui.accentBg, 20));
         nc.setPadding(ui.dp(20), ui.dp(20), ui.dp(20), ui.dp(20));
-        TextView l1 = ui.tv("الصلاة القادمة", 14, ui.sub, false);
+        TextView l1 = ui.tv(L.t(MainActivity.this, "الصلاة القادمة"), 14, ui.sub, false);
         nextName = ui.tv("", 26, ui.accentTx, true);
         nextTime = ui.tv("", 18, ui.text, false);
         nextTime.setTypeface(Ui.medium());
-        TextView l2 = ui.tv("الوقت المتبقي", 14, ui.sub, false);
+        TextView l2 = ui.tv(L.t(MainActivity.this, "الوقت المتبقي"), 14, ui.sub, false);
         countdown = ui.tv("", 42, ui.text, true);
         countdown.setTextDirection(View.TEXT_DIRECTION_LTR);
         countdown.setGravity(Gravity.START);
         nc.addView(l1); nc.addView(nextName); nc.addView(nextTime);
         nc.addView(ui.space(16));
         nc.addView(l2); nc.addView(countdown);
-        root.addView(nc);
-        root.addView(ui.space(28));
+        overview.addView(nc);
+        overview.addView(ui.space(28));
 
         for (int i = 0; i < 6; i++) {
             final int idx = i;
             LinearLayout r = ui.hbox();
-            r.setPadding(ui.dp(20), ui.dp(16), ui.dp(20), ui.dp(16));
-            TextView n = ui.tv(Cfg.PRAYERS[i], 18, ui.text, false);
+            r.setPadding(ui.dp(12), ui.dp(12), ui.dp(12), ui.dp(12));
+            TextView n = ui.tv(L.t(this, Cfg.PRAYERS[i]), 18, ui.text, false);
             n.setTypeface(Ui.medium());
             snds[i] = ui.tv("", 13, ui.sub, false);
-            badges[i] = ui.tv("القادمة", 13, ui.accentTx, true);
+            badges[i] = ui.tv(L.t(MainActivity.this, "القادمة"), 12, ui.accentTx, true);
             badges[i].setVisibility(View.GONE);
             LinearLayout nb = ui.vbox();
             nb.addView(n);
@@ -93,7 +106,7 @@ public class MainActivity extends Activity {
             times[i].setTypeface(Ui.medium());
             times[i].setTextDirection(View.TEXT_DIRECTION_LTR);
             r.addView(nb, ui.lp(0, -2, 1, 0, 0, 0, 0));
-            r.addView(badges[i], ui.lp(-2, -2, 0, 16, 0, 16, 0));
+            r.addView(badges[i], ui.lp(-2, -2, 0, 8, 0, 8, 0));
             r.addView(times[i]);
             android.widget.ImageView bell = new android.widget.ImageView(this);
             bell.setPadding(ui.dp(12), ui.dp(12), ui.dp(12), ui.dp(12));
@@ -107,10 +120,10 @@ public class MainActivity extends Activity {
             r.addView(bell, ui.lp(ui.dp(48), ui.dp(48), 0, 4, 0, 0, 0));
             r.setOnClickListener(v -> SettingsActivity.pickSound(this, idx, this::refresh));
             rows[i] = r;
-            root.addView(r, ui.lp(-1, -2, 0, 0, i == 0 ? 0 : 8, 0, 0));
+            schedule.addView(r, ui.lp(-1, -2, 0, 0, i == 0 ? 0 : 8, 0, 0));
         }
         root.addView(ui.space(16));
-        TextView note = ui.tv("المواقيت محسوبة بلا إنترنت وفق جداول وزارة الأوقاف والشؤون الإسلامية، وقد تختلف دقيقة واحدة. التاريخ الهجري تقريبي، ويمكن تعديله من الإعدادات.", 13, ui.sub, false);
+        TextView note = ui.tv(L.t(MainActivity.this, "المواقيت محسوبة بلا إنترنت وفق جداول وزارة الأوقاف والشؤون الإسلامية، وقد تختلف دقيقة واحدة. التاريخ الهجري تقريبي، ويمكن تعديله من الإعدادات."), 13, ui.sub, false);
         root.addView(note);
         setContentView(ui.page(this, root, 0));
     }
@@ -131,18 +144,18 @@ public class MainActivity extends Activity {
         Calendar c = day();
         city.setText(Cfg.cityName(this));
         int y = c.get(Calendar.YEAR), m = c.get(Calendar.MONTH) + 1, d = c.get(Calendar.DAY_OF_MONTH);
-        gDate.setText(Cfg.DAYS[c.get(Calendar.DAY_OF_WEEK) - 1] + " " + d + " " + Cfg.MONTHS[m - 1] + " " + y);
+        gDate.setText(L.t(this, Cfg.DAYS[c.get(Calendar.DAY_OF_WEEK) - 1]) + " " + d + " " + L.t(this, Cfg.MONTHS[m - 1]) + " " + y);
         int[] hj = Hijri.fromGregorian(y, m, d, Cfg.hijriAdj(this));
-        hDate.setText(hj[2] + " " + Hijri.MONTHS[hj[1] - 1] + " " + hj[0] + " هـ");
+        hDate.setText(hj[2] + " " + L.t(this, Hijri.MONTHS[hj[1] - 1]) + " " + hj[0] + L.t(MainActivity.this, " هـ"));
         long[] t = Alarms.day(this, c);
         for (int i = 0; i < 6; i++) {
             times[i].setText(hm(t[i]));
             int s = Cfg.sound(this, i);
-            snds[i].setText(s == 0 ? "بدون تنبيه" : Cfg.soundName(this, s));
+            snds[i].setText(s == 0 ? L.t(MainActivity.this, "بدون تنبيه") : Cfg.soundName(this, s));
             boolean on = Cfg.soundRaw(this, i) != 0 && !Cfg.muted(this, i);
             bells[i].setImageResource(on ? R.drawable.ic_bell : R.drawable.ic_bell_off);
             bells[i].setColorFilter(on ? ui.accentTx : ui.sub);
-            bells[i].setContentDescription(on ? "كتم الأذان" : "تشغيل الأذان");
+            bells[i].setContentDescription(on ? L.t(MainActivity.this, "كتم الأذان") : L.t(MainActivity.this, "تشغيل الأذان"));
         }
         updateNext();
     }
@@ -162,7 +175,7 @@ public class MainActivity extends Activity {
         }
         for (int i = 0; i < 6; i++) { rows[i].setBackground(ui.shape(ui.card, 20)); badges[i].setVisibility(View.GONE); }
         if (pick >= 0) {
-            nextName.setText(Cfg.PRAYERS[pick]);
+            nextName.setText(L.t(this, Cfg.PRAYERS[pick]));
             nextTime.setText(hm(at));
             nextAt = at;
             if (dayOffset == 0 && Calendar.getInstance().get(Calendar.DAY_OF_MONTH) == new java.util.Date(at).getDate()) {

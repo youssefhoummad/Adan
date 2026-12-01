@@ -60,11 +60,11 @@ public class QiblaActivity extends Activity implements SensorEventListener {
             p.setTextAlign(Paint.Align.CENTER);
             p.setTextSize(ui.dp(17));
             p.setTypeface(Ui.semibold());
-            String[] L = {"N", "E", "S", "W"};
+            String[] cardinal = {"N", "E", "S", "W"};
             for (int i = 0; i < 4; i++) {
                 pt(c, cx, cy, r - ui.dp(42), i * 90 - azimuth, o);
                 p.setColor(i == 0 ? ui.accent : ui.sub);
-                c.drawText(L[i], o[0], o[1] + ui.dp(6), p);
+                c.drawText(cardinal[i], o[0], o[1] + ui.dp(6), p);
             }
             // qibla marker on the ring
             pt(c, cx, cy, r - ui.dp(8), bearing - azimuth, o);
@@ -93,7 +93,7 @@ public class QiblaActivity extends Activity implements SensorEventListener {
             p.setTextSize(ui.dp(14));
             p.setTypeface(Ui.medium());
             p.setColor(aligned ? ui.accent : ui.sub);
-            c.drawText(aligned ? "أنت باتجاه القبلة" : "الفرق عن القبلة", cx, cy + ui.dp(34), p);
+            c.drawText(aligned ? L.t(QiblaActivity.this, "أنت باتجاه القبلة") : L.t(QiblaActivity.this, "الفرق عن القبلة"), cx, cy + ui.dp(34), p);
         }
     }
 
@@ -105,19 +105,19 @@ public class QiblaActivity extends Activity implements SensorEventListener {
         bearing = PrayerCalc.qibla(pos[0], pos[1]);
         LinearLayout root = ui.vbox();
         root.setPadding(ui.dp(20), ui.dp(20), ui.dp(20), ui.dp(16));
-        TextView t = ui.tv("اتجاه القبلة", 22, ui.text, true);
+        TextView t = ui.tv(L.t(QiblaActivity.this, "اتجاه القبلة"), 22, ui.text, true);
         root.addView(t);
-        TextView c = ui.tv(Cfg.cityName(this) + "  " + String.format(Locale.US, "%.1f", bearing) + "° من الشمال", 14, ui.sub, false);
+        TextView c = ui.tv(Cfg.cityName(this) + "  " + String.format(Locale.US, "%.1f", bearing) + L.t(QiblaActivity.this, "° من الشمال"), 14, ui.sub, false);
         root.addView(c);
         dial = new Dial(this);
-        root.addView(dial, ui.lp(-1, 0, 1, 0, 8, 0, 8));
+        root.addView(dial, ui.lp(-1, ui.dp(ui.tablet() ? 440 : 340), 0, 0, 8, 0, 8));
         info = ui.tv("", 13, ui.sub, false);
         info.setGravity(Gravity.CENTER);
         root.addView(info);
         setContentView(ui.page(this, root, 2));
         sm = (SensorManager) getSystemService(SENSOR_SERVICE);
         rot = sm.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
-        info.setText(rot == null ? "لا يوجد حساس بوصلة في هذا الجهاز. استعمل الزاوية المكتوبة أعلاه." : "أمسك الهاتف أفقياً. السهم يشير إلى القبلة. ابتعد عن المعادن والمغناطيس.");
+        info.setText(rot == null ? L.t(QiblaActivity.this, "لا يوجد حساس بوصلة في هذا الجهاز. استعمل الزاوية المكتوبة أعلاه.") : L.t(QiblaActivity.this, "أمسك الهاتف أفقياً. السهم يشير إلى القبلة. ابتعد عن المعادن والمغناطيس."));
     }
 
     @Override protected void onResume() { super.onResume(); if (rot != null) sm.registerListener(this, rot, SensorManager.SENSOR_DELAY_UI); }
