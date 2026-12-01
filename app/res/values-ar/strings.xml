@@ -108,9 +108,9 @@
 <string name="text_106">الارتفاع بالأمتار</string>
 <string name="text_107">حفظ</string>
 <string name="text_108">قيم غير صالحة</string>
-<string name="text_109"> (مكتوم)</string>
+<string name="text_109">\u0020(مكتوم)</string>
 <string name="text_110">الأذان</string>
-<string name="text_111">حان وقت </string>
+<string name="text_111">حان وقت\u0020</string>
 <string name="text_112">إيقاف</string>
 <string name="text_113">الصوت: تسجيل صاحب التطبيق (الله أكبر)، مضمّن داخل التطبيق.\n\n</string>
 <string name="text_114">المدن: الإحداثيات والارتفاعات مأخوذة جزئياً من GeoNames (https://www.geonames.org) ترخيص CC BY 4.0.\n\n</string>

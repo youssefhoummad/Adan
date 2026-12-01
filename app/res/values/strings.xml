@@ -108,9 +108,9 @@
 <string name="text_106">Elevation in meters</string>
 <string name="text_107">Save</string>
 <string name="text_108">Invalid values</string>
-<string name="text_109"> (muted)</string>
+<string name="text_109">\u0020(muted)</string>
 <string name="text_110">Adhan</string>
-<string name="text_111">Time for </string>
+<string name="text_111">Time for\u0020</string>
 <string name="text_112">Stop</string>
 <string name="text_113">Audio: the app owner\'s two-takbir recording, bundled offline.\n\n</string>
 <string name="text_114">City coordinates and elevation are partly from GeoNames (https://www.geonames.org), CC BY 4.0.\n\n</string>
