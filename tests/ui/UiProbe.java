@@ -59,7 +59,20 @@ public class UiProbe extends Instrumentation {
     }
     runOnMainSync(()->a.finish());waitForIdleSync();
    }
-   result.putString("stream","PASS "+config+" "+lang+": 6 screens launched, root direction correct, screenshots saved\n");finish(Activity.RESULT_OK,result);
+   // alarm receiver logic: first delivery plays, a repeat within 20 min is skipped, a very late one is skipped
+   android.content.SharedPreferences sp=Cfg.p(getTargetContext());
+   sp.edit().remove("lastP").remove("lastAt").commit();
+   long anow=System.currentTimeMillis();
+   new AdhanReceiver().onReceive(getTargetContext(),new Intent(getTargetContext(),AdhanReceiver.class).putExtra("prayer",0).putExtra("at",anow));
+   long played=sp.getLong("lastAt",0);
+   if(played<=0||sp.getInt("lastP",-1)!=0) throw new AssertionError("First adhan delivery not recorded");
+   Thread.sleep(50);
+   new AdhanReceiver().onReceive(getTargetContext(),new Intent(getTargetContext(),AdhanReceiver.class).putExtra("prayer",0).putExtra("at",anow));
+   if(sp.getLong("lastAt",0)!=played) throw new AssertionError("Repeat adhan was not skipped");
+   new AdhanReceiver().onReceive(getTargetContext(),new Intent(getTargetContext(),AdhanReceiver.class).putExtra("prayer",2).putExtra("at",anow-40*60000L));
+   if(sp.getLong("lastAt",0)!=played) throw new AssertionError("Very late adhan was not skipped");
+   getTargetContext().startService(new Intent(getTargetContext(),AdhanService.class).setAction("stop"));
+   result.putString("stream","PASS "+config+" "+lang+": 6 screens launched, root direction correct, screenshots saved, alarm dedup verified\n");finish(Activity.RESULT_OK,result);
   }catch(Throwable t){result.putString("stream","FAIL "+android.util.Log.getStackTraceString(t));finish(Activity.RESULT_CANCELED,result);}
  }
 }
