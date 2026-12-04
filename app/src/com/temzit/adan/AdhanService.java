@@ -36,7 +36,8 @@ public class AdhanService extends Service {
         PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
         PendingIntent stop = PendingIntent.getService(this, 2, new Intent(this, AdhanService.class).setAction("stop"), PendingIntent.FLAG_IMMUTABLE);
         Notification n = new Notification.Builder(this, CH)
-                .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+                .setSmallIcon(R.drawable.ic_stat_adan)
+                .setColor(Cfg.ACCENTS[Cfg.accentIndex(this)])
                 .setContentTitle(L.t(AdhanService.this, "حان وقت ") + L.t(this, Cfg.PRAYERS[prayer]))
                 .setContentText(Cfg.cityName(this))
                 .setContentIntent(open)

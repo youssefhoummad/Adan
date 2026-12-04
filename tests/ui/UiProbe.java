@@ -9,6 +9,11 @@ import android.widget.*;
 import java.io.*;
 public class UiProbe extends Instrumentation {
  Bundle args;
+ View findText(View v, String s) {
+  if(v instanceof TextView && s.equals(((TextView)v).getText().toString())) return v;
+  if(v instanceof ViewGroup) for(int i=0;i<((ViewGroup)v).getChildCount();i++){ View r=findText(((ViewGroup)v).getChildAt(i),s); if(r!=null) return r; }
+  return null;
+ }
  @Override public void onCreate(Bundle b) { args=b; start(); }
  @Override public void onStart() {
   Bundle result=new Bundle();
@@ -42,6 +47,20 @@ public class UiProbe extends Instrumentation {
      runOnMainSync(()->cal.shift(7));if(before.equals(cal.selG.getText().toString()))throw new AssertionError("Week forward failed");
      runOnMainSync(()->cal.shift(-7));if(!before.equals(cal.selG.getText().toString()))throw new AssertionError("Week back failed");
     }
+    if(a instanceof SettingsActivity) {
+     SettingsActivity sa=(SettingsActivity)a;
+     View sec=findText(sa.ui.scroll,L.t(a,"بطاقة الصلاة القادمة"));
+     if(sec==null)throw new AssertionError("Card background section missing");
+     int off=sec.getTop();android.view.ViewParent par=sec.getParent();
+     while(par instanceof View && par!=sa.ui.scroll){off+=((View)par).getTop();par=((View)par).getParent();}
+     final int sy=Math.max(0,off-100);
+     runOnMainSync(()->sa.ui.scroll.scrollTo(0,sy));
+     waitForIdleSync();Thread.sleep(400);
+     Bitmap card=getUiAutomation().takeScreenshot();
+     if(card!=null){try(FileOutputStream f=new FileOutputStream(new File(dir,config+"-"+lang+"-SettingsActivity-cardbg.png"))){card.compress(Bitmap.CompressFormat.PNG,100,f);}card.recycle();}
+     runOnMainSync(()->sa.ui.scroll.scrollTo(0,0));
+     waitForIdleSync();
+    }
     waitForIdleSync();
     Bitmap image=getUiAutomation().takeScreenshot();if(image==null)throw new AssertionError("No screenshot");
     try(FileOutputStream f=new FileOutputStream(new File(dir,config+"-"+lang+"-"+screen.getSimpleName()+".png"))){image.compress(Bitmap.CompressFormat.PNG,100,f);}
@@ -66,6 +85,16 @@ public class UiProbe extends Instrumentation {
    new AdhanReceiver().onReceive(getTargetContext(),new Intent(getTargetContext(),AdhanReceiver.class).putExtra("prayer",0).putExtra("at",anow));
    long played=sp.getLong("lastAt",0);
    if(played<=0||sp.getInt("lastP",-1)!=0) throw new AssertionError("First adhan delivery not recorded");
+   // the adhan service is now running: capture the notification shade with the app icon
+   Thread.sleep(1200);
+   getUiAutomation().performGlobalAction(4); // GLOBAL_ACTION_NOTIFICATIONS
+   Thread.sleep(1200);
+   Bitmap nb=getUiAutomation().takeScreenshot();
+   if(nb==null) throw new AssertionError("No notification screenshot");
+   try(FileOutputStream f=new FileOutputStream(new File(dir,config+"-"+lang+"-Notification.png"))){nb.compress(Bitmap.CompressFormat.PNG,100,f);}
+   nb.recycle();
+   getUiAutomation().performGlobalAction(1); // GLOBAL_ACTION_BACK
+   Thread.sleep(400);
    Thread.sleep(50);
    new AdhanReceiver().onReceive(getTargetContext(),new Intent(getTargetContext(),AdhanReceiver.class).putExtra("prayer",0).putExtra("at",anow));
    if(sp.getLong("lastAt",0)!=played) throw new AssertionError("Repeat adhan was not skipped");

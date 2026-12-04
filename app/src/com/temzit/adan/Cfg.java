@@ -79,6 +79,12 @@ final class Cfg {
     static int theme(Context c) { return p(c).getInt("theme", 0); }
     static void setTheme(Context c, int v) { p(c).edit().putInt("theme", v).apply(); }
 
+    /** Next-prayer card background: 0 none, 1 bundled default, 2 custom image from device. */
+    static int cardBg(Context c) { return p(c).getInt("cardbg", 1); }
+    static void setCardBg(Context c, int v) { p(c).edit().putInt("cardbg", v).apply(); }
+    static String cardBgUri(Context c) { return p(c).getString("cardbgUri", null); }
+    static void setCardBgUri(Context c, String u) { p(c).edit().putString("cardbgUri", u).apply(); }
+
     static boolean dark(Context c) {
         int th = theme(c);
         if (th == 1) return false;

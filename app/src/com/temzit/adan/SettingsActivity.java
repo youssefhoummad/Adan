@@ -26,6 +26,7 @@ import java.util.List;
 public class SettingsActivity extends Activity {
     @Override protected void attachBaseContext(android.content.Context base) { super.attachBaseContext(L.wrap(base)); }
     static final int REQ_FILE = 11;
+    static final int REQ_BG = 12;
     Ui ui;
     int scrollY = 0;
     static MediaPlayer preview;
@@ -99,6 +100,14 @@ public class SettingsActivity extends Activity {
     }
 
     @Override protected void onActivityResult(int req, int res, Intent data) {
+        if (req == REQ_BG && res == RESULT_OK && data != null && data.getData() != null) {
+            Uri u = data.getData();
+            try { getContentResolver().takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (Exception e) { }
+            Cfg.setCardBgUri(this, u.toString());
+            Cfg.setCardBg(this, 2);
+            build();
+            return;
+        }
         if (req == REQ_FILE && res == RESULT_OK && data != null && data.getData() != null) {
             Uri u = data.getData();
             try { getContentResolver().takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (Exception e) { }
@@ -107,6 +116,32 @@ public class SettingsActivity extends Activity {
             pendingPrayer = -1;
             build();
         }
+    }
+
+    /** Card background chooser: none, the bundled default, or an image from the device. */
+    void pickCardBg() {
+        String[] names = {L.t(this, "بدون صورة"), L.t(this, "الافتراضية (مسجد الحسن الثاني)"), L.t(this, "من الجهاز")};
+        final int[] sel = {Cfg.cardBg(this)};
+        AlertDialog.Builder b = new AlertDialog.Builder(this);
+        b.setTitle(L.t(this, "صورة الخلفية"));
+        b.setSingleChoiceItems(names, sel[0], (d, which) -> sel[0] = which);
+        b.setPositiveButton(L.t(this, "اختيار"), (d, w) -> {
+            if (sel[0] == 2) {
+                Intent in = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*");
+                in.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+                startActivityForResult(in, REQ_BG);
+                return;
+            }
+            Cfg.setCardBg(this, sel[0]);
+            build();
+        });
+        b.setNegativeButton(L.t(this, "إلغاء"), null);
+        b.show();
+    }
+
+    String cardBgName() {
+        int m = Cfg.cardBg(this);
+        return L.t(this, m == 1 ? "الافتراضية (مسجد الحسن الثاني)" : m == 2 ? "من الجهاز" : "بدون صورة");
     }
 
     TextView sectionTitle(String s) {
@@ -227,6 +262,11 @@ public class SettingsActivity extends Activity {
             c4.addView(r);
         }
         root.addView(c4);
+
+        root.addView(sectionTitle(L.t(SettingsActivity.this, "بطاقة الصلاة القادمة")));
+        LinearLayout cb = ui.cardBox();
+        cb.addView(item(L.t(SettingsActivity.this, "صورة الخلفية"), cardBgName(), v -> pickCardBg()));
+        root.addView(cb);
 
         root.addView(sectionTitle(L.t(SettingsActivity.this, "عمل الأذان في الخلفية")));
         LinearLayout c5 = ui.cardBox();

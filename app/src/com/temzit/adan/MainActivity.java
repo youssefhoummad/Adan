@@ -75,7 +75,6 @@ public class MainActivity extends Activity {
         overview.addView(ui.space(24));
 
         LinearLayout nc = ui.vbox();
-        nc.setBackground(ui.shape(ui.accentBg, 20));
         nc.setPadding(ui.dp(20), ui.dp(20), ui.dp(20), ui.dp(20));
         TextView l1 = ui.tv(L.t(MainActivity.this, "الصلاة القادمة"), 14, ui.sub, false);
         nextName = ui.tv("", 26, ui.accentTx, true);
@@ -88,7 +87,8 @@ public class MainActivity extends Activity {
         nc.addView(l1); nc.addView(nextName); nc.addView(nextTime);
         nc.addView(ui.space(16));
         nc.addView(l2); nc.addView(countdown);
-        overview.addView(nc);
+        android.view.View card = cardWithBg(nc);
+        overview.addView(card);
         overview.addView(ui.space(28));
 
         for (int i = 0; i < 6; i++) {
@@ -138,6 +138,61 @@ public class MainActivity extends Activity {
         Calendar c = Calendar.getInstance();
         c.setTimeInMillis(t);
         return Cfg.two(c.get(Calendar.HOUR_OF_DAY)) + ":" + Cfg.two(c.get(Calendar.MINUTE));
+    }
+
+    /** Next-prayer card: the content over a blurred, dimmed image when one is chosen. */
+    android.view.View cardWithBg(android.widget.LinearLayout content) {
+        android.graphics.Bitmap bm = cardBitmap();
+        if (bm == null) { content.setBackground(ui.shape(ui.accentBg, 20)); return content; }
+        android.widget.FrameLayout fl = new android.widget.FrameLayout(this);
+        fl.setBackground(ui.shape(ui.accentBg, 20));
+        android.widget.ImageView iv = new android.widget.ImageView(this);
+        iv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+        iv.setImageBitmap(bm);
+        roundClip(iv, 20);
+        fl.addView(iv, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        android.view.View scrim = new android.view.View(this);
+        scrim.setBackgroundColor(Cfg.dark(this) ? 0x78000000 : 0x5EFFFFFF);
+        roundClip(scrim, 20);
+        fl.addView(scrim, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        fl.addView(content);
+        return fl;
+    }
+
+    void roundClip(android.view.View v, float dp) {
+        final float r = ui.dp(dp);
+        v.setOutlineProvider(new android.view.ViewOutlineProvider() {
+            @Override public void getOutline(android.view.View view, android.graphics.Outline o) {
+                o.setRoundRect(0, 0, view.getWidth(), view.getHeight(), r);
+            }
+        });
+        v.setClipToOutline(true);
+    }
+
+    /** Bundled default image, or the user's own image with a cheap blur (shrink and stretch). */
+    android.graphics.Bitmap cardBitmap() {
+        int mode = Cfg.cardBg(this);
+        try {
+            if (mode == 1)
+                return android.graphics.BitmapFactory.decodeResource(getResources(), R.drawable.card_bg_default);
+            if (mode != 2) return null;
+            String u = Cfg.cardBgUri(this);
+            if (u == null) return null;
+            android.net.Uri uri = android.net.Uri.parse(u);
+            android.graphics.BitmapFactory.Options bounds = new android.graphics.BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            java.io.InputStream in = getContentResolver().openInputStream(uri);
+            android.graphics.BitmapFactory.decodeStream(in, null, bounds);
+            in.close();
+            android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+            o.inSampleSize = Math.max(1, Math.min(bounds.outWidth, bounds.outHeight) / 600);
+            in = getContentResolver().openInputStream(uri);
+            android.graphics.Bitmap src = android.graphics.BitmapFactory.decodeStream(in, null, o);
+            in.close();
+            if (src == null) return null;
+            android.graphics.Bitmap small = android.graphics.Bitmap.createScaledBitmap(src, Math.max(1, src.getWidth() / 20), Math.max(1, src.getHeight() / 20), true);
+            return android.graphics.Bitmap.createScaledBitmap(small, src.getWidth(), src.getHeight(), true);
+        } catch (Exception e) { return null; }
     }
 
     void refresh() {

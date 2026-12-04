@@ -115,4 +115,10 @@
 <string name="text_113">Audio: the app owner\'s two-takbir recording, bundled offline.\n\n</string>
 <string name="text_114">City coordinates and elevation are partly from GeoNames (https://www.geonames.org), CC BY 4.0.\n\n</string>
 <string name="text_115">Calculation calibrated against Morocco Habous tables (habous.gov.ma): Fajr 19.1°, Isha 17°, Dhuhr +5 minutes, elevation correction for sunrise and Maghrib. Not affiliated with the ministry. Times may differ by one minute. Consult your official city timetable when in doubt.</string>
+<string name="text_116">Next prayer card</string>
+<string name="text_117">Background image</string>
+<string name="text_118">No image</string>
+<string name="text_119">Default (Hassan II Mosque)</string>
+<string name="text_120">From device</string>
+<string name="text_121">Default next-prayer card photo: Hassan II Mosque, Casablanca (via TripAdvisor).\n\n</string>
 </resources>
