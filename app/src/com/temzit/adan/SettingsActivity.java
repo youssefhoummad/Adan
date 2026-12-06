@@ -287,6 +287,14 @@ public class SettingsActivity extends Activity {
         xi.setPadding(ui.dp(4), ui.dp(6), ui.dp(4), 0);
         root.addView(xi);
 
+        root.addView(sectionTitle(L.en(this) ? "Adhan log" : "سجل الأذان"));
+        LinearLayout cl = ui.cardBox();
+        String dbg = Dbg.all(this);
+        TextView lg = ui.tv(dbg.isEmpty() ? (L.en(this) ? "No record yet" : "لا يوجد سجل بعد") : dbg, 12, ui.sub, false);
+        lg.setTextDirection(View.TEXT_DIRECTION_LOCALE);
+        cl.addView(lg);
+        root.addView(cl);
+
         root.addView(sectionTitle(L.t(SettingsActivity.this, "حول")));
         LinearLayout c6 = ui.cardBox();
         c6.addView(item(L.t(SettingsActivity.this, "الشكر والتراخيص"), L.t(SettingsActivity.this, "الأصوات وبيانات المدن"), v -> startActivity(new Intent(this, CreditsActivity.class))));

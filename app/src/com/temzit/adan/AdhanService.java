@@ -10,6 +10,7 @@ import android.content.Intent;
 import android.content.pm.ServiceInfo;
 import android.content.res.AssetFileDescriptor;
 import android.media.AudioAttributes;
+import android.media.AudioManager;
 import android.media.MediaPlayer;
 import android.net.Uri;
 import android.os.IBinder;
@@ -44,11 +45,22 @@ public class AdhanService extends Service {
                 .addAction(new Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(this, android.R.drawable.ic_media_pause), L.t(AdhanService.this, "إيقاف"), stop).build())
                 .setCategory(Notification.CATEGORY_ALARM)
                 .setOngoing(false).build();
-        if (android.os.Build.VERSION.SDK_INT >= 29)
-            startForeground(7, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
-        else startForeground(7, n);
+        String pn = L.t(this, Cfg.PRAYERS[prayer]);
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 29)
+                startForeground(7, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
+            else startForeground(7, n);
+        } catch (Exception e) {
+            Dbg.log(this, pn + ": فشل بدء الخدمة (" + e.getClass().getSimpleName() + ")", pn + ": service start failed (" + e.getClass().getSimpleName() + ")");
+            Dbg.fallback(this, prayer, e.getClass().getSimpleName());
+            stopSelf();
+            return START_NOT_STICKY;
+        }
         int snd = Cfg.sound(this, prayer);
-        if (snd == 10 || snd == 0) { stopSelf(); return START_NOT_STICKY; }
+        if (snd == 10 || snd == 0) {
+            Dbg.log(this, pn + ": إشعار صامت (الأذان مكتوم)", pn + ": silent notification (adhan muted)");
+            stopSelf(); return START_NOT_STICKY;
+        }
         try {
             if (mp != null) mp.release();
             mp = new MediaPlayer();
@@ -56,7 +68,11 @@ public class AdhanService extends Service {
                     .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
             if (snd == 9) {
                 String u = Cfg.customUri(this);
-                if (u == null) { stopSelf(); return START_NOT_STICKY; }
+                if (u == null) {
+                    Dbg.log(this, pn + ": لا يوجد ملف صوت مخصص", pn + ": no custom sound file");
+                    Dbg.fallback(this, prayer, "no custom file");
+                    stopSelf(); return START_NOT_STICKY;
+                }
                 mp.setDataSource(this, Uri.parse(u));
             } else {
                 AssetFileDescriptor fd = getResources().openRawResourceFd(rawFor(snd));
@@ -64,12 +80,21 @@ public class AdhanService extends Service {
                 fd.close();
             }
             mp.setOnCompletionListener(m -> stopSelf());
-            mp.setOnErrorListener((m, w, e) -> { stopSelf(); return true; });
+            mp.setOnErrorListener((m, w, e) -> {
+                Dbg.log(this, pn + ": خطأ في المشغّل (" + w + "/" + e + ")", pn + ": player error (" + w + "/" + e + ")");
+                Dbg.fallback(this, prayer, "player " + w + "/" + e);
+                stopSelf(); return true;
+            });
             mp.prepare();
             float g = Cfg.gain(this);
             mp.setVolume(g, g);
             mp.start();
+            AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+            int av = am.getStreamVolume(AudioManager.STREAM_ALARM), amax = am.getStreamMaxVolume(AudioManager.STREAM_ALARM);
+            Dbg.log(this, pn + ": بدأ الصوت (مستوى المنبّه " + av + "/" + amax + ")", pn + ": sound started (alarm volume " + av + "/" + amax + ")");
         } catch (Exception e) {
+            Dbg.log(this, pn + ": تعذّر تشغيل الصوت (" + e.getClass().getSimpleName() + ")", pn + ": could not play (" + e.getClass().getSimpleName() + ")");
+            Dbg.fallback(this, prayer, e.getClass().getSimpleName());
             stopSelf();
         }
         return START_NOT_STICKY;

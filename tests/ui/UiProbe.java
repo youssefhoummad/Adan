@@ -71,6 +71,15 @@ public class UiProbe extends Instrumentation {
      waitForIdleSync();Thread.sleep(400);
      Bitmap card=getUiAutomation().takeScreenshot();
      if(card!=null){try(FileOutputStream f=new FileOutputStream(new File(dir,config+"-"+lang+"-SettingsActivity-cardbg.png"))){card.compress(Bitmap.CompressFormat.PNG,100,f);}card.recycle();}
+     View logSec=findText(sa.ui.scroll,lang.equals("en")?"Adhan log":"سجل الأذان");
+     if(logSec==null)throw new AssertionError("Adhan log section missing");
+     int loff=logSec.getTop();android.view.ViewParent lpar=logSec.getParent();
+     while(lpar instanceof View && lpar!=sa.ui.scroll){loff+=((View)lpar).getTop();lpar=((View)lpar).getParent();}
+     final int ly=Math.max(0,loff-100);
+     runOnMainSync(()->sa.ui.scroll.scrollTo(0,ly));
+     waitForIdleSync();Thread.sleep(400);
+     Bitmap lg=getUiAutomation().takeScreenshot();
+     if(lg!=null){try(FileOutputStream f=new FileOutputStream(new File(dir,config+"-"+lang+"-SettingsActivity-log.png"))){lg.compress(Bitmap.CompressFormat.PNG,100,f);}lg.recycle();}
      runOnMainSync(()->sa.ui.scroll.scrollTo(0,0));
      waitForIdleSync();
     }
@@ -114,6 +123,15 @@ public class UiProbe extends Instrumentation {
    new AdhanReceiver().onReceive(getTargetContext(),new Intent(getTargetContext(),AdhanReceiver.class).putExtra("prayer",2).putExtra("at",anow-40*60000L));
    if(sp.getLong("lastAt",0)!=played) throw new AssertionError("Very late adhan was not skipped");
    getTargetContext().startService(new Intent(getTargetContext(),AdhanService.class).setAction("stop"));
+   String dl=Dbg.all(getTargetContext());
+   if(!dl.contains(lang.equals("en")?"alarm fired":"وصل التنبيه")||!dl.contains(lang.equals("en")?"skipped":"تم التجاهل"))throw new AssertionError("Adhan log incomplete: "+dl);
+   // visible fallback alert when the sound cannot play
+   Dbg.fallback(getTargetContext(),3,"test");
+   Thread.sleep(1000);
+   getUiAutomation().performGlobalAction(4);Thread.sleep(1200);
+   Bitmap fb=getUiAutomation().takeScreenshot();
+   if(fb!=null){try(FileOutputStream f=new FileOutputStream(new File(dir,config+"-"+lang+"-NotificationFallback.png"))){fb.compress(Bitmap.CompressFormat.PNG,100,f);}fb.recycle();}
+   getUiAutomation().performGlobalAction(1);Thread.sleep(300);
    result.putString("stream","PASS "+config+" "+lang+": 6 screens launched, root direction correct, screenshots saved, alarm dedup verified\n");finish(Activity.RESULT_OK,result);
   }catch(Throwable t){result.putString("stream","FAIL "+android.util.Log.getStackTraceString(t));finish(Activity.RESULT_CANCELED,result);}
  }
