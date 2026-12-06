@@ -22,7 +22,11 @@ public class MainActivity extends Activity {
     LinearLayout[] rows = new LinearLayout[6];
     android.widget.ImageView[] bells = new android.widget.ImageView[6];
     TextView[] times = new TextView[6], snds = new TextView[6], badges = new TextView[6];
-    long nextAt;
+    long clockSkew; // 0 in normal use; set by UI tests only
+    long now() { return System.currentTimeMillis() + clockSkew; }
+    long nextAt, curAt;
+    int curPrayer;
+    TextView l1, l2;
     final Handler h = new Handler();
     final Runnable tick = new Runnable() {
         @Override public void run() { updateCountdown(); h.postDelayed(this, 1000); }
@@ -76,11 +80,11 @@ public class MainActivity extends Activity {
 
         LinearLayout nc = ui.vbox();
         nc.setPadding(ui.dp(20), ui.dp(20), ui.dp(20), ui.dp(20));
-        TextView l1 = ui.tv(L.t(MainActivity.this, "الصلاة القادمة"), 14, ui.sub, false);
+        l1 = ui.tv(L.t(MainActivity.this, "الصلاة القادمة"), 14, ui.sub, false);
         nextName = ui.tv("", 26, ui.accentTx, true);
         nextTime = ui.tv("", 18, ui.text, false);
         nextTime.setTypeface(Ui.medium());
-        TextView l2 = ui.tv(L.t(MainActivity.this, "الوقت المتبقي"), 14, ui.sub, false);
+        l2 = ui.tv(L.t(MainActivity.this, "الوقت المتبقي"), 14, ui.sub, false);
         countdown = ui.tv("", 42, ui.text, true);
         countdown.setTextDirection(View.TEXT_DIRECTION_LTR);
         countdown.setGravity(Gravity.START);
@@ -216,10 +220,15 @@ public class MainActivity extends Activity {
     }
 
     void updateNext() {
-        long now = System.currentTimeMillis();
+        long now = now();
         Calendar c = Calendar.getInstance();
         int pick = -1;
         long at = 0;
+        curAt = 0;
+        long[] td = Alarms.day(this, Calendar.getInstance());
+        for (int i = 0; i < 6; i++) {
+            if (i != 1 && td[i] <= now && now - td[i] < 30 * 60000L) { curAt = td[i]; curPrayer = i; }
+        }
         for (int add = 0; add < 2 && pick < 0; add++) {
             long[] t = Alarms.day(this, c);
             for (int i = 0; i < 6; i++) {
@@ -238,11 +247,38 @@ public class MainActivity extends Activity {
                 badges[pick].setVisibility(View.VISIBLE);
             }
         }
+        if (curAt > 0) {
+            l1.setText(L.en(this) ? "Current prayer" : "الصلاة الحالية");
+            nextName.setText(L.t(this, Cfg.PRAYERS[curPrayer]));
+            nextTime.setText(hm(curAt));
+            countdown.setVisibility(View.GONE);
+            for (int i = 0; i < 6; i++) { rows[i].setBackground(ui.shape(ui.card, 20)); badges[i].setVisibility(View.GONE); }
+            rows[curPrayer].setBackground(ui.shape(ui.accentBg, 20));
+            badges[curPrayer].setVisibility(View.VISIBLE);
+        } else {
+            l1.setText(L.t(this, "الصلاة القادمة"));
+            l2.setText(L.t(this, "الوقت المتبقي"));
+            countdown.setVisibility(View.VISIBLE);
+        }
         updateCountdown();
     }
 
+    String agoText(long mins) {
+        String n = L.t(this, Cfg.PRAYERS[curPrayer]);
+        if (L.en(this)) return mins < 1 ? "Adhan of " + n + " just now" : "Adhan of " + n + " " + mins + (mins == 1 ? " minute ago" : " minutes ago");
+        if (mins < 1) return "أُذِّن " + n + " الآن";
+        String d = mins == 1 ? "دقيقة" : mins == 2 ? "دقيقتين" : mins <= 10 ? mins + " دقائق" : mins + " دقيقة";
+        return "أُذِّن " + n + " منذ " + d;
+    }
+
     void updateCountdown() {
-        long left = nextAt - System.currentTimeMillis();
+        if (curAt > 0) {
+            long el = now() - curAt;
+            if (el >= 30 * 60000L || el < 0) { updateNext(); return; }
+            l2.setText(agoText(el / 60000));
+            return;
+        }
+        long left = nextAt - now();
         if (left < 0) { updateNext(); return; }
         long s = left / 1000;
         countdown.setText(String.format(Locale.US, "%02d:%02d:%02d", s / 3600, (s / 60) % 60, s % 60));

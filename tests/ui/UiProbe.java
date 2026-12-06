@@ -41,6 +41,19 @@ public class UiProbe extends Instrumentation {
      runOnMainSync(()->main.bells[0].performClick());
      if(Cfg.muted(a,0)!=before)throw new AssertionError("Bell state not restored");
      for(int i=0;i<6;i++)if(main.times[i].getText().length()!=5)throw new AssertionError("Time format");
+     // current prayer within 30 minutes replaces the next prayer on the card
+     long asr=Alarms.day(a,java.util.Calendar.getInstance())[3];
+     main.clockSkew=asr+12*60000L-System.currentTimeMillis();
+     runOnMainSync(()->main.updateNext());waitForIdleSync();Thread.sleep(300);
+     if(!main.l1.getText().toString().equals(lang.equals("en")?"Current prayer":"الصلاة الحالية"))throw new AssertionError("Current prayer label");
+     if(!main.nextName.getText().toString().equals(L.t(a,Cfg.PRAYERS[3])))throw new AssertionError("Current prayer name");
+     if(!main.l2.getText().toString().contains("12"))throw new AssertionError("Minutes since adhan: "+main.l2.getText());
+     Bitmap cur=getUiAutomation().takeScreenshot();
+     if(cur!=null){try(FileOutputStream f=new FileOutputStream(new File(dir,config+"-"+lang+"-MainActivity-current.png"))){cur.compress(Bitmap.CompressFormat.PNG,100,f);}cur.recycle();}
+     main.clockSkew=asr+31*60000L-System.currentTimeMillis();
+     runOnMainSync(()->main.updateNext());waitForIdleSync();
+     if(main.curAt!=0||!main.l1.getText().toString().equals(L.t(a,"الصلاة القادمة")))throw new AssertionError("Card did not return to next prayer after 30 minutes");
+     main.clockSkew=0;runOnMainSync(()->main.updateNext());waitForIdleSync();
     }
     if(a instanceof CalendarActivity) {
      CalendarActivity cal=(CalendarActivity)a;String before=cal.selG.getText().toString();
