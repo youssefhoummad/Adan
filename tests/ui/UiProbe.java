@@ -79,19 +79,24 @@ public class UiProbe extends Instrumentation {
      if(!fired[4])throw new AssertionError("Qibla pulse did not re-arm after leaving the qibla");
      if(q.haptics.entries()!=2)throw new AssertionError("Qibla window entries "+q.haptics.entries());
      final boolean vib=QiblaHaptics.hasVibrator(ctx);
-     final int[] ringerBox={-1};
+     final boolean[] entry0={false}, allowed0={false};
+     runOnMainSync(()->{ q.haptics.reset(); entry0[0]=q.haptics.onAngle(1.0,ctx); allowed0[0]=q.haptics.lastAllowed(); });
+     if(!entry0[0])throw new AssertionError("Qibla entry not registered");
+     if(allowed0[0]!=vib)throw new AssertionError("Qibla pulse gated by something other than the vibrator");
+     String silentNote="silent-not-tested";
      AudioManager am=(AudioManager)a.getSystemService(Context.AUDIO_SERVICE);
      try {
-       ringerBox[0]=am.getRingerMode();
+       int ringer=am.getRingerMode();
        am.setRingerMode(AudioManager.RINGER_MODE_SILENT);
        final boolean[] entry={false}, allowed={false};
        runOnMainSync(()->{ q.haptics.reset(); entry[0]=q.haptics.onAngle(1.0,ctx); allowed[0]=q.haptics.lastAllowed(); });
-       am.setRingerMode(ringerBox[0]);
+       am.setRingerMode(ringer);
        if(!entry[0])throw new AssertionError("Silent mode suppressed the qibla pulse");
-       if(allowed[0]!=vib)throw new AssertionError("Qibla pulse gated by something other than the vibrator");
-       hapNote.setLength(0);
-       hapNote.append(" [qibla vibrator=").append(vib).append(" ringer=").append(ringerBox[0]).append(" pulseInSilent=").append(allowed[0]).append("]");
-     } catch (SecurityException ignored) { }
+       if(allowed[0]!=vib)throw new AssertionError("Qibla pulse gated in silent mode");
+       silentNote="pulseInSilent="+allowed[0];
+     } catch (SecurityException ignored) { silentNote="silent-not-changeable-by-instrumentation"; }
+     hapNote.setLength(0);
+     hapNote.append(" [qibla vibrator=").append(vib).append(" ").append(silentNote).append("]");
      // the emulator's virtual compass reads 0 degrees: stop it and put the dial on the qibla to capture the aligned state
      runOnMainSync(()->{ q.sm.unregisterListener(q); q.azimuth=(float)q.bearing; q.diff=0; q.dial.invalidate(); });
      waitForIdleSync();Thread.sleep(400);
