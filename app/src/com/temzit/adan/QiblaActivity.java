@@ -21,6 +21,9 @@ public class QiblaActivity extends Activity implements SensorEventListener {
     SensorManager sm;
     Sensor rot;
     float azimuth = 0;
+    float diff = 0;          // signed angle between the phone's heading and the qibla
+    boolean haveFix = false; // the first compass sample sets the heading instead of easing from 0
+    QiblaHaptics haptics = new QiblaHaptics();
     double bearing;
     Dial dial;
     TextView info;
@@ -36,7 +39,7 @@ public class QiblaActivity extends Activity implements SensorEventListener {
         @Override protected void onDraw(Canvas c) {
             float w = getWidth(), h = getHeight(), r = Math.min(w, h) / 2f - ui.dp(16), cx = w / 2, cy = h / 2;
             float[] o = new float[2], o2 = new float[2];
-            double diff = (((bearing - azimuth) % 360) + 540) % 360 - 180;
+            double diff = QiblaActivity.this.diff;
             boolean aligned = Math.abs(diff) < 3;
             p.setStyle(Paint.Style.FILL);
             p.setColor(aligned ? ui.accentBg : ui.card);
@@ -121,10 +124,10 @@ public class QiblaActivity extends Activity implements SensorEventListener {
         setContentView(ui.page(this, root, 2));
         sm = (SensorManager) getSystemService(SENSOR_SERVICE);
         rot = sm.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
-        info.setText(rot == null ? L.t(QiblaActivity.this, "لا يوجد حساس بوصلة في هذا الجهاز. استعمل الزاوية المكتوبة أعلاه.") : L.t(QiblaActivity.this, "أمسك الهاتف أفقياً. السهم يشير إلى القبلة. ابتعد عن المعادن والمغناطيس."));
+        info.setText(rot == null ? L.t(QiblaActivity.this, "لا يوجد حساس بوصلة في هذا الجهاز. استعمل الزاوية المكتوبة أعلاه.") : L.t(QiblaActivity.this, "أمسك الهاتف أفقياً. السهم يشير إلى القبلة. ابتعد عن المعادن والمغناطيس. اهتزازة واحدة قوية تعني أنك على القبلة."));
     }
 
-    @Override protected void onResume() { super.onResume(); if (rot != null) sm.registerListener(this, rot, SensorManager.SENSOR_DELAY_UI); }
+    @Override protected void onResume() { super.onResume(); haptics.reset(); haveFix = false; if (rot != null) sm.registerListener(this, rot, SensorManager.SENSOR_DELAY_UI); }
     @Override protected void onPause() { super.onPause(); sm.unregisterListener(this); }
 
     @Override public void onSensorChanged(SensorEvent e) {
@@ -132,7 +135,10 @@ public class QiblaActivity extends Activity implements SensorEventListener {
         SensorManager.getRotationMatrixFromVector(m, e.values);
         SensorManager.getOrientation(m, o);
         float az = (float) Math.toDegrees(o[0]);
-        azimuth = azimuth + ((az - azimuth + 540) % 360 - 180) * 0.25f;
+        if (haveFix) azimuth = azimuth + ((az - azimuth + 540) % 360 - 180) * 0.25f;
+        else { azimuth = az; haveFix = true; }
+        diff = (float) ((((bearing - azimuth) % 360) + 540) % 360 - 180);
+        haptics.onAngle(diff, this);
         dial.invalidate();
     }
 

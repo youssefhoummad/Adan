@@ -4,6 +4,7 @@ import android.os.*;
 import android.content.*;
 import android.content.pm.ActivityInfo;
 import android.graphics.Bitmap;
+import android.media.AudioManager;
 import android.view.*;
 import android.widget.*;
 import java.io.*;
@@ -59,6 +60,37 @@ public class UiProbe extends Instrumentation {
      CalendarActivity cal=(CalendarActivity)a;String before=cal.selG.getText().toString();
      runOnMainSync(()->cal.shift(7));if(before.equals(cal.selG.getText().toString()))throw new AssertionError("Week forward failed");
      runOnMainSync(()->cal.shift(-7));if(!before.equals(cal.selG.getText().toString()))throw new AssertionError("Week back failed");
+    }
+    if(a instanceof QiblaActivity) {
+     QiblaActivity q=(QiblaActivity)a;
+     final Context ctx=a;
+     final boolean[] fired=new boolean[5];
+     runOnMainSync(()->{
+       q.haptics.reset();
+       fired[0]=q.haptics.onAngle(1.0,ctx);   // on the qibla: one pulse
+       fired[1]=q.haptics.onAngle(2.0,ctx);   // 2 degrees off: already too far, no pulse
+       fired[2]=q.haptics.onAngle(4.0,ctx);   // still near, no pulse
+       fired[3]=q.haptics.onAngle(6.5,ctx);   // leaves the window: no pulse, re-armed
+       fired[4]=q.haptics.onAngle(1.0,ctx);   // back on the qibla: one pulse
+     });
+     if(!fired[0])throw new AssertionError("No pulse when the phone landed on the qibla");
+     if(fired[1]||fired[2]||fired[3])throw new AssertionError("Qibla pulse repeated without a new alignment");
+     if(!fired[4])throw new AssertionError("Qibla pulse did not re-arm after leaving the qibla");
+     if(q.haptics.entries()!=2)throw new AssertionError("Qibla window entries "+q.haptics.entries());
+     AudioManager am=(AudioManager)a.getSystemService(Context.AUDIO_SERVICE);
+     try {
+       int ringer=am.getRingerMode();
+       am.setRingerMode(AudioManager.RINGER_MODE_SILENT);
+       final boolean[] quiet={true};
+       runOnMainSync(()->{ q.haptics.reset(); q.haptics.onAngle(1.0,ctx); quiet[0]=q.haptics.lastAllowed(); });
+       am.setRingerMode(ringer);
+       if(quiet[0])throw new AssertionError("Vibrated while the phone was in silent mode");
+     } catch (SecurityException ignored) { }
+     // the emulator has no magnetometer: put the dial on the qibla to capture the aligned state
+     runOnMainSync(()->{ q.azimuth=(float)q.bearing; q.diff=0; q.dial.invalidate(); });
+     waitForIdleSync();Thread.sleep(400);
+     Bitmap al=getUiAutomation().takeScreenshot();
+     if(al!=null){try(FileOutputStream f=new FileOutputStream(new File(dir,config+"-"+lang+"-QiblaActivity-aligned.png"))){al.compress(Bitmap.CompressFormat.PNG,100,f);}al.recycle();}
     }
     if(a instanceof SettingsActivity) {
      SettingsActivity sa=(SettingsActivity)a;
@@ -132,7 +164,7 @@ public class UiProbe extends Instrumentation {
    Bitmap fb=getUiAutomation().takeScreenshot();
    if(fb!=null){try(FileOutputStream f=new FileOutputStream(new File(dir,config+"-"+lang+"-NotificationFallback.png"))){fb.compress(Bitmap.CompressFormat.PNG,100,f);}fb.recycle();}
    getUiAutomation().performGlobalAction(1);Thread.sleep(300);
-   result.putString("stream","PASS "+config+" "+lang+": 6 screens launched, root direction correct, screenshots saved, alarm dedup verified\n");finish(Activity.RESULT_OK,result);
+   result.putString("stream","PASS "+config+" "+lang+": 6 screens launched, root direction correct, qibla pulse edge-triggered, screenshots saved, alarm dedup verified\n");finish(Activity.RESULT_OK,result);
   }catch(Throwable t){result.putString("stream","FAIL "+android.util.Log.getStackTraceString(t));finish(Activity.RESULT_CANCELED,result);}
  }
 }
