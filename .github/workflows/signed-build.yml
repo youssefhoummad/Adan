@@ -1,6 +1,8 @@
 name: Signed build (no release)
 on:
   workflow_dispatch:
+  push:
+    branches: [batch-2.19]
 permissions:
   contents: read
 jobs:
