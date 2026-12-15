@@ -81,12 +81,11 @@ public class UiProbe extends Instrumentation {
      try {
        int ringer=am.getRingerMode();
        am.setRingerMode(AudioManager.RINGER_MODE_SILENT);
-       if(!QiblaHaptics.silent(ctx))throw new AssertionError("Silent mode not seen by the qibla pulse");
-       final boolean[] quiet={true};
-       runOnMainSync(()->{ q.haptics.reset(); q.haptics.onAngle(1.0,ctx); quiet[0]=q.haptics.lastAllowed(); });
+       final boolean[] entry={false}, allowed={false};
+       runOnMainSync(()->{ q.haptics.reset(); entry[0]=q.haptics.onAngle(1.0,ctx); allowed[0]=q.haptics.lastAllowed(); });
        am.setRingerMode(ringer);
-       if(quiet[0])throw new AssertionError("Vibrated while the phone was in silent mode");
-       if(ringer!=AudioManager.RINGER_MODE_SILENT&&QiblaHaptics.silent(ctx))throw new AssertionError("Silent mode not cleared");
+       if(!entry[0])throw new AssertionError("Silent mode suppressed the qibla pulse");
+       if(allowed[0]!=QiblaHaptics.hasVibrator(ctx))throw new AssertionError("Qibla pulse gated by something other than the vibrator");
      } catch (SecurityException ignored) { }
      // the emulator's virtual compass reads 0 degrees: stop it and put the dial on the qibla to capture the aligned state
      runOnMainSync(()->{ q.sm.unregisterListener(q); q.azimuth=(float)q.bearing; q.diff=0; q.dial.invalidate(); });

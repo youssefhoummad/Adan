@@ -1,8 +1,8 @@
 package com.temzit.adan;
 
 import android.content.Context;
-import android.media.AudioManager;
 import android.os.Build;
+import android.os.VibrationAttributes;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
@@ -11,6 +11,9 @@ import android.os.VibratorManager;
  * One strong pulse the moment the phone is on the qibla, and nothing else: no buzz while it
  * approaches, nothing while it stays there, no repeat. It re-arms only after the phone leaves the
  * window, so one alignment gives exactly one confirmation.
+ *
+ * The pulse is requested with alarm usage, so the phone's ringer mode (silent) and Do Not Disturb
+ * do not swallow it: the system only silences ringtone and notification vibrations in those modes.
  */
 class QiblaHaptics {
     static final double IN = 1.5;  // degrees: on the qibla, tighter than the 3 degrees the dial paints
@@ -40,18 +43,22 @@ class QiblaHaptics {
         return false;
     }
 
-    /** In silent mode the phone does not vibrate, the same way the system treats its own haptics. */
-    static boolean silent(Context c) {
-        AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
-        return am != null && am.getRingerMode() == AudioManager.RINGER_MODE_SILENT;
+    /** True when the phone has a working vibrator; nothing else in the app gates the pulse. */
+    static boolean hasVibrator(Context c) {
+        Vibrator v = vibrator(c);
+        return v != null && v.hasVibrator();
     }
 
     private static boolean pulse(Context c) {
-        if (silent(c)) return false;
         try {
             Vibrator v = vibrator(c);
             if (v == null || !v.hasVibrator()) return false;
-            v.vibrate(VibrationEffect.createOneShot(PULSE_MS, VibrationEffect.DEFAULT_AMPLITUDE));
+            VibrationEffect e = VibrationEffect.createOneShot(PULSE_MS, VibrationEffect.DEFAULT_AMPLITUDE);
+            if (Build.VERSION.SDK_INT >= 31) {
+                v.vibrate(e, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM));
+            } else {
+                v.vibrate(e);
+            }
             return true;
         } catch (Throwable t) {
             return false;
