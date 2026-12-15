@@ -175,7 +175,7 @@ public class UiProbe extends Instrumentation {
    Bitmap fb=getUiAutomation().takeScreenshot();
    if(fb!=null){try(FileOutputStream f=new FileOutputStream(new File(dir,config+"-"+lang+"-NotificationFallback.png"))){fb.compress(Bitmap.CompressFormat.PNG,100,f);}fb.recycle();}
    getUiAutomation().performGlobalAction(1);Thread.sleep(300);
-   result.putString("stream","PASS "+config+" "+lang+": 6 screens launched, root direction correct, qibla pulse edge-triggered, screenshots saved, alarm dedup verified\n");finish(Activity.RESULT_OK,result);
+   result.putString("stream","PASS "+config+" "+lang+": 6 screens launched, root direction correct, qibla pulse edge-triggered, screenshots saved, alarm dedup verified"+hapNote+"\n");finish(Activity.RESULT_OK,result);
   }catch(Throwable t){result.putString("stream","FAIL "+android.util.Log.getStackTraceString(t));finish(Activity.RESULT_CANCELED,result);}
  }
 }
