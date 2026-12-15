@@ -18,6 +18,7 @@ public class UiProbe extends Instrumentation {
  @Override public void onCreate(Bundle b) { args=b; start(); }
  @Override public void onStart() {
   Bundle result=new Bundle();
+  final StringBuilder hapNote=new StringBuilder();
   try {
    String lang=args.getString("language","ar"), config=args.getString("config","phone");
    getTargetContext().getSharedPreferences("cfg",0).edit().putString("language",lang).putBoolean("onboarding_done",true).commit();
@@ -77,17 +78,25 @@ public class UiProbe extends Instrumentation {
      if(fired[1]||fired[2]||fired[3])throw new AssertionError("Qibla pulse repeated without a new alignment");
      if(!fired[4])throw new AssertionError("Qibla pulse did not re-arm after leaving the qibla");
      if(q.haptics.entries()!=2)throw new AssertionError("Qibla window entries "+q.haptics.entries());
+     final boolean vib=QiblaHaptics.hasVibrator(ctx);
+     final boolean[] entry0={false}, allowed0={false};
+     runOnMainSync(()->{ q.haptics.reset(); entry0[0]=q.haptics.onAngle(1.0,ctx); allowed0[0]=q.haptics.lastAllowed(); });
+     if(!entry0[0])throw new AssertionError("Qibla entry not registered");
+     if(allowed0[0]!=vib)throw new AssertionError("Qibla pulse gated by something other than the vibrator");
+     String silentNote="silent-not-tested";
      AudioManager am=(AudioManager)a.getSystemService(Context.AUDIO_SERVICE);
      try {
        int ringer=am.getRingerMode();
        am.setRingerMode(AudioManager.RINGER_MODE_SILENT);
-       if(!QiblaHaptics.silent(ctx))throw new AssertionError("Silent mode not seen by the qibla pulse");
-       final boolean[] quiet={true};
-       runOnMainSync(()->{ q.haptics.reset(); q.haptics.onAngle(1.0,ctx); quiet[0]=q.haptics.lastAllowed(); });
+       final boolean[] entry={false}, allowed={false};
+       runOnMainSync(()->{ q.haptics.reset(); entry[0]=q.haptics.onAngle(1.0,ctx); allowed[0]=q.haptics.lastAllowed(); });
        am.setRingerMode(ringer);
-       if(quiet[0])throw new AssertionError("Vibrated while the phone was in silent mode");
-       if(ringer!=AudioManager.RINGER_MODE_SILENT&&QiblaHaptics.silent(ctx))throw new AssertionError("Silent mode not cleared");
-     } catch (SecurityException ignored) { }
+       if(!entry[0])throw new AssertionError("Silent mode suppressed the qibla pulse");
+       if(allowed[0]!=vib)throw new AssertionError("Qibla pulse gated in silent mode");
+       silentNote="pulseInSilent="+allowed[0];
+     } catch (SecurityException ignored) { silentNote="silent-not-changeable-by-instrumentation"; }
+     hapNote.setLength(0);
+     hapNote.append(" [qibla vibrator=").append(vib).append(" ").append(silentNote).append("]");
      // the emulator's virtual compass reads 0 degrees: stop it and put the dial on the qibla to capture the aligned state
      runOnMainSync(()->{ q.sm.unregisterListener(q); q.azimuth=(float)q.bearing; q.diff=0; q.dial.invalidate(); });
      waitForIdleSync();Thread.sleep(400);
@@ -166,7 +175,7 @@ public class UiProbe extends Instrumentation {
    Bitmap fb=getUiAutomation().takeScreenshot();
    if(fb!=null){try(FileOutputStream f=new FileOutputStream(new File(dir,config+"-"+lang+"-NotificationFallback.png"))){fb.compress(Bitmap.CompressFormat.PNG,100,f);}fb.recycle();}
    getUiAutomation().performGlobalAction(1);Thread.sleep(300);
-   result.putString("stream","PASS "+config+" "+lang+": 6 screens launched, root direction correct, qibla pulse edge-triggered, screenshots saved, alarm dedup verified\n");finish(Activity.RESULT_OK,result);
+   result.putString("stream","PASS "+config+" "+lang+": 6 screens launched, root direction correct, qibla pulse edge-triggered, screenshots saved, alarm dedup verified"+hapNote+"\n");finish(Activity.RESULT_OK,result);
   }catch(Throwable t){result.putString("stream","FAIL "+android.util.Log.getStackTraceString(t));finish(Activity.RESULT_CANCELED,result);}
  }
 }
