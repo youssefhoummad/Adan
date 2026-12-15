@@ -68,7 +68,7 @@
 <string name="text_066">Facing the Qibla</string>
 <string name="text_067">Angle to Qibla</string>
 <string name="text_068">No compass sensor on this device. Use the bearing above.</string>
-<string name="text_069">Hold your phone flat. The marker points to the Qibla. Keep away from metal and magnets.</string>
+<string name="text_069">Hold your phone flat. The marker points to the Qibla. Keep away from metal and magnets. One strong vibration means you are on the Qibla.</string>
 <string name="text_070">Times are calculated offline and calibrated to Morocco\'s Habous tables. They may differ by one minute. The Hijri date is approximate and can be adjusted in Settings.</string>
 <string name="text_071">Alert: </string>
 <string name="text_072">Choose</string>
