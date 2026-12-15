@@ -1,0 +1,41 @@
+name: Signed build (no release)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - name: Android SDK
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "build-tools;34.0.0" "platforms;android-34" >/dev/null
+      - name: Build and sign with the release key
+        env:
+          KS_B64: ${{ secrets.KS_B64 }}
+          KS_PASS: ${{ secrets.KS_PASS }}
+        run: |
+          test -n "$KS_B64" && test -n "$KS_PASS" || { echo "Signing secrets missing: refusing to build with another key"; exit 1; }
+          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          KS="$RUNNER_TEMP/release.jks" bash app/build.sh | tee build.log
+          cp app/out/app.apk Adhan.apk
+          grep "SHA-256" build.log
+          rm -f "$RUNNER_TEMP/release.jks"
+      - name: Check the signed APK
+        run: |
+          BT=$ANDROID_HOME/build-tools/34.0.0
+          $BT/aapt2 dump badging Adhan.apk | grep -E "package:|uses-permission" || true
+          sha256sum Adhan.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: adhan-signed-apk
+          path: Adhan.apk
