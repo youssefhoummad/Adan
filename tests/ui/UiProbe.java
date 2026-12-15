@@ -81,13 +81,15 @@ public class UiProbe extends Instrumentation {
      try {
        int ringer=am.getRingerMode();
        am.setRingerMode(AudioManager.RINGER_MODE_SILENT);
+       if(!QiblaHaptics.silent(ctx))throw new AssertionError("Silent mode not seen by the qibla pulse");
        final boolean[] quiet={true};
        runOnMainSync(()->{ q.haptics.reset(); q.haptics.onAngle(1.0,ctx); quiet[0]=q.haptics.lastAllowed(); });
        am.setRingerMode(ringer);
        if(quiet[0])throw new AssertionError("Vibrated while the phone was in silent mode");
+       if(ringer!=AudioManager.RINGER_MODE_SILENT&&QiblaHaptics.silent(ctx))throw new AssertionError("Silent mode not cleared");
      } catch (SecurityException ignored) { }
-     // the emulator has no magnetometer: put the dial on the qibla to capture the aligned state
-     runOnMainSync(()->{ q.azimuth=(float)q.bearing; q.diff=0; q.dial.invalidate(); });
+     // the emulator's virtual compass reads 0 degrees: stop it and put the dial on the qibla to capture the aligned state
+     runOnMainSync(()->{ q.sm.unregisterListener(q); q.azimuth=(float)q.bearing; q.diff=0; q.dial.invalidate(); });
      waitForIdleSync();Thread.sleep(400);
      Bitmap al=getUiAutomation().takeScreenshot();
      if(al!=null){try(FileOutputStream f=new FileOutputStream(new File(dir,config+"-"+lang+"-QiblaActivity-aligned.png"))){al.compress(Bitmap.CompressFormat.PNG,100,f);}al.recycle();}
