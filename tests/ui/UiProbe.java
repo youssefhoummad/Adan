@@ -133,12 +133,14 @@ public class UiProbe extends Instrumentation {
      Bitmap jm=getUiAutomation().takeScreenshot();
      if(jm!=null){try(FileOutputStream f=new FileOutputStream(new File(dir,config+"-"+lang+"-SettingsActivity-jumuah.png"))){jm.compress(Bitmap.CompressFormat.PNG,100,f);}jm.recycle();}
      boolean jb=Cfg.jumuahSilent(a);
-     runOnMainSync(()->jum.performClick());
+     final View jrow=(View)jum.getParent();
+     runOnMainSync(()->jrow.performClick());
      waitForIdleSync();Thread.sleep(200);
      if(Cfg.jumuahSilent(a)==jb)throw new AssertionError("Friday Dhuhr row did not toggle");
      View jum2=findText(sa.ui.scroll,L.t(a,"ظهر الجمعة"));
      if(jum2==null)throw new AssertionError("Friday Dhuhr row lost after toggle");
-     runOnMainSync(()->jum2.performClick());
+     final View jrow2=(View)jum2.getParent();
+     runOnMainSync(()->jrow2.performClick());
      waitForIdleSync();Thread.sleep(200);
      if(Cfg.jumuahSilent(a)!=jb)throw new AssertionError("Friday Dhuhr row did not toggle back");
      runOnMainSync(()->sa.ui.scroll.scrollTo(0,0));
