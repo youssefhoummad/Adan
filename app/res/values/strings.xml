@@ -121,4 +121,8 @@
 <string name="text_119">Default (Hassan II Mosque)</string>
 <string name="text_120">From device</string>
 <string name="text_121">Default next-prayer card photo: Hassan II Mosque, Casablanca (via TripAdvisor).\n\n</string>
+<string name="text_122">Friday Dhuhr</string>
+<string name="text_123">Notification, no sound</string>
+<string name="text_124">Sound as usual</string>
+<string name="text_125">On Friday the Dhuhr adhan is given at the mosque, so the app shows a notification without sound. Tap the row to play the adhan instead.</string>
 </resources>

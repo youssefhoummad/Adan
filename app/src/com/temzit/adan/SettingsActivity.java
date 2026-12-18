@@ -207,7 +207,16 @@ public class SettingsActivity extends Activity {
             int s = Cfg.soundRaw(this, i);
             c3.addView(item(L.t(this, Cfg.PRAYERS[i]), s == 0 ? L.t(SettingsActivity.this, "بدون") : Cfg.soundName(this, s) + (Cfg.muted(this, i) ? L.t(SettingsActivity.this, " (مكتوم)") : ""), v -> pickSound(this, idx, this::build)));
         }
+        // Friday Dhuhr: the adhan is given at the mosque, so a notification without sound is the default
+        c3.addView(item(L.t(this, "ظهر الجمعة"), L.t(this, Cfg.jumuahSilent(this) ? "إشعار بدون صوت" : "الصوت كالمعتاد"), v -> {
+            Cfg.setJumuahSilent(this, !Cfg.jumuahSilent(this));
+            Alarms.scheduleNext(this);
+            build();
+        }));
         root.addView(c3);
+        TextView jh = ui.tv(L.t(SettingsActivity.this, "يوم الجمعة يُؤذَّن الظهر في المسجد، فالتطبيق يُظهر إشعاراً بلا صوت. اضغط الصف لتشغيل الأذان بدلاً منه."), 12, ui.sub, false);
+        jh.setPadding(ui.dp(4), ui.dp(6), ui.dp(4), 0);
+        root.addView(jh);
         root.addView(sectionTitle(L.t(SettingsActivity.this, "مستوى صوت الأذان")));
         LinearLayout cv = ui.cardBox();
         TextView vl = ui.tv(Cfg.volume(this) + "%", 16, ui.text, true);

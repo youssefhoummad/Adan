@@ -17,6 +17,8 @@ import android.os.IBinder;
 
 public class AdhanService extends Service {
     static final String CH = "adhan";
+    /** Id of the silent notification. It is posted as a plain notification so it outlives the service. */
+    static final int NOTIFY_ID = 9;
     MediaPlayer mp;
 
     static int rawFor(int id) {
@@ -36,15 +38,19 @@ public class AdhanService extends Service {
         nm.createNotificationChannel(ch);
         PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
         PendingIntent stop = PendingIntent.getService(this, 2, new Intent(this, AdhanService.class).setAction("stop"), PendingIntent.FLAG_IMMUTABLE);
-        Notification n = new Notification.Builder(this, CH)
+        int snd = Cfg.soundNow(this, prayer);
+        Notification.Builder nb = new Notification.Builder(this, CH)
                 .setSmallIcon(R.drawable.ic_stat_adan)
                 .setColor(Cfg.ACCENTS[Cfg.accentIndex(this)])
                 .setContentTitle(L.t(AdhanService.this, "حان وقت ") + L.t(this, Cfg.PRAYERS[prayer]))
                 .setContentText(Cfg.cityName(this))
                 .setContentIntent(open)
-                .addAction(new Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(this, android.R.drawable.ic_media_pause), L.t(AdhanService.this, "إيقاف"), stop).build())
                 .setCategory(Notification.CATEGORY_ALARM)
-                .setOngoing(false).build();
+                .setOngoing(false);
+        // a stop button only makes sense when there is an adhan to stop
+        if (snd != 10 && snd != 0)
+            nb.addAction(new Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(this, android.R.drawable.ic_media_pause), L.t(AdhanService.this, "إيقاف"), stop).build());
+        Notification n = nb.build();
         String pn = L.t(this, Cfg.PRAYERS[prayer]);
         try {
             if (android.os.Build.VERSION.SDK_INT >= 29)
@@ -56,9 +62,14 @@ public class AdhanService extends Service {
             stopSelf();
             return START_NOT_STICKY;
         }
-        int snd = Cfg.sound(this, prayer);
         if (snd == 10 || snd == 0) {
-            Dbg.log(this, pn + ": إشعار صامت (الأذان مكتوم)", pn + ": silent notification (adhan muted)");
+            // A silent notification has to outlive the service, so it is posted as a plain notification and the
+            // foreground copy tied to the service is dropped. "No alert" leaves nothing behind.
+            if (snd == 10) { nm.notify(NOTIFY_ID, n); stopForeground(true); }
+            if (snd == 10 && Cfg.jumuahSilentNow(this, prayer))
+                Dbg.log(this, pn + ": إشعار بدون صوت (ظهر الجمعة)", pn + ": silent notification (Friday Dhuhr)");
+            else
+                Dbg.log(this, pn + ": إشعار صامت (الأذان مكتوم)", pn + ": silent notification (adhan muted)");
             stopSelf(); return START_NOT_STICKY;
         }
         try {

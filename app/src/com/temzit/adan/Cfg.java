@@ -63,6 +63,27 @@ final class Cfg {
         return (s != 0 && muted(c, prayer)) ? 10 : s;
     }
     static void setSound(Context c, int prayer, int s) { p(c).edit().putInt("snd" + prayer, s).apply(); }
+    /** Friday Dhuhr (Jumu'ah): notification without the adhan sound by default, because the adhan is given at the mosque. */
+    static boolean jumuahSilent(Context c) { return p(c).getBoolean("jumuah", true); }
+    static void setJumuahSilent(Context c, boolean v) { p(c).edit().putBoolean("jumuah", v).apply(); }
+
+    /** Test hook: non-zero forces the weekday the Friday rule reads (0 = the real day). */
+    static int dowOverride = 0;
+    static int dow() { return dowOverride != 0 ? dowOverride : java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_WEEK); }
+
+    /** Effective sound for a prayer on a given weekday (java.util.Calendar day constant). */
+    static int soundOn(Context c, int prayer, int dow) {
+        int s = sound(c, prayer);
+        if (s != 0 && prayer == 2 && dow == java.util.Calendar.FRIDAY && jumuahSilent(c)) return 10;
+        return s;
+    }
+    /** Effective sound right now, with the Friday Dhuhr rule applied. */
+    static int soundNow(Context c, int prayer) { return soundOn(c, prayer, dow()); }
+    /** True when the silence is the Friday Dhuhr rule rather than the mute bell or a chosen silent notification. */
+    static boolean jumuahSilentNow(Context c, int prayer) {
+        return prayer == 2 && soundRaw(c, prayer) != 0 && jumuahSilent(c) && dow() == java.util.Calendar.FRIDAY;
+    }
+
     static String customUri(Context c) { return p(c).getString("customUri", null); }
     static void setCustomUri(Context c, String u) { p(c).edit().putString("customUri", u).apply(); }
 

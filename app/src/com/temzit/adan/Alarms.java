@@ -30,9 +30,10 @@ final class Alarms {
         int firstP = -1;
         for (int add = 0; add < 2; add++) {
             long[] t = day(c, cal);
+            int dow = cal.get(Calendar.DAY_OF_WEEK);
             for (int i = 0; i < 6; i++) {
                 int req = add * 6 + i;
-                if (Cfg.sound(c, i) == 0) {
+                if (Cfg.soundOn(c, i, dow) == 0) {
                     PendingIntent old = PendingIntent.getBroadcast(c, req, new Intent(c, AdhanReceiver.class), PendingIntent.FLAG_NO_CREATE | PendingIntent.FLAG_IMMUTABLE);
                     if (old != null) { am.cancel(old); old.cancel(); }
                     continue;

@@ -123,6 +123,26 @@ public class UiProbe extends Instrumentation {
      waitForIdleSync();Thread.sleep(400);
      Bitmap lg=getUiAutomation().takeScreenshot();
      if(lg!=null){try(FileOutputStream f=new FileOutputStream(new File(dir,config+"-"+lang+"-SettingsActivity-log.png"))){lg.compress(Bitmap.CompressFormat.PNG,100,f);}lg.recycle();}
+     View jum=findText(sa.ui.scroll,L.t(a,"ظهر الجمعة"));
+     if(jum==null)throw new AssertionError("Friday Dhuhr row missing");
+     int joff=jum.getTop();android.view.ViewParent jpar=jum.getParent();
+     while(jpar instanceof View && jpar!=sa.ui.scroll){joff+=((View)jpar).getTop();jpar=((View)jpar).getParent();}
+     final int jy=Math.max(0,joff-140);
+     runOnMainSync(()->sa.ui.scroll.scrollTo(0,jy));
+     waitForIdleSync();Thread.sleep(400);
+     Bitmap jm=getUiAutomation().takeScreenshot();
+     if(jm!=null){try(FileOutputStream f=new FileOutputStream(new File(dir,config+"-"+lang+"-SettingsActivity-jumuah.png"))){jm.compress(Bitmap.CompressFormat.PNG,100,f);}jm.recycle();}
+     boolean jb=Cfg.jumuahSilent(a);
+     final View jrow=(View)jum.getParent();
+     runOnMainSync(()->jrow.performClick());
+     waitForIdleSync();Thread.sleep(200);
+     if(Cfg.jumuahSilent(a)==jb)throw new AssertionError("Friday Dhuhr row did not toggle");
+     View jum2=findText(sa.ui.scroll,L.t(a,"ظهر الجمعة"));
+     if(jum2==null)throw new AssertionError("Friday Dhuhr row lost after toggle");
+     final View jrow2=(View)jum2.getParent();
+     runOnMainSync(()->jrow2.performClick());
+     waitForIdleSync();Thread.sleep(200);
+     if(Cfg.jumuahSilent(a)!=jb)throw new AssertionError("Friday Dhuhr row did not toggle back");
      runOnMainSync(()->sa.ui.scroll.scrollTo(0,0));
      waitForIdleSync();
     }
@@ -168,6 +188,42 @@ public class UiProbe extends Instrumentation {
    getTargetContext().startService(new Intent(getTargetContext(),AdhanService.class).setAction("stop"));
    String dl=Dbg.all(getTargetContext());
    if(!dl.contains(lang.equals("en")?"alarm fired":"وصل التنبيه")||!dl.contains(lang.equals("en")?"skipped":"تم التجاهل"))throw new AssertionError("Adhan log incomplete: "+dl);
+   // Friday Dhuhr: silent notification by default, other prayers untouched, option off restores the sound
+   boolean jDef=Cfg.jumuahSilent(getTargetContext());
+   Cfg.setJumuahSilent(getTargetContext(),true);
+   if(Cfg.soundOn(getTargetContext(),2,java.util.Calendar.FRIDAY)!=10)throw new AssertionError("Friday Dhuhr is not a silent notification by default");
+   if(Cfg.soundOn(getTargetContext(),2,java.util.Calendar.THURSDAY)!=Cfg.sound(getTargetContext(),2))throw new AssertionError("Thursday Dhuhr was made silent");
+   if(Cfg.soundOn(getTargetContext(),3,java.util.Calendar.FRIDAY)!=Cfg.sound(getTargetContext(),3))throw new AssertionError("Friday Asr was made silent");
+   String started=lang.equals("en")?"Dhuhr: sound started":"الظهر: بدأ الصوت";
+   String silentMark=lang.equals("en")?"Friday Dhuhr)":"ظهر الجمعة";
+   Cfg.dowOverride=java.util.Calendar.FRIDAY;
+   sp.edit().remove("lastP").remove("lastAt").commit();
+   new AdhanReceiver().onReceive(getTargetContext(),new Intent(getTargetContext(),AdhanReceiver.class).putExtra("prayer",2).putExtra("at",System.currentTimeMillis()));
+   Thread.sleep(1500);
+   String jlog=Dbg.all(getTargetContext());
+   if(!jlog.contains(silentMark))throw new AssertionError("Friday Dhuhr log line missing: "+jlog);
+   if(jlog.contains(started))throw new AssertionError("Friday Dhuhr played the adhan");
+   NotificationManager jnm=(NotificationManager)getTargetContext().getSystemService(Context.NOTIFICATION_SERVICE);
+   boolean inShade=false;
+   StringBuilder ids=new StringBuilder();
+   for(android.service.notification.StatusBarNotification sb:jnm.getActiveNotifications()){ids.append(sb.getId()).append(":").append(sb.getPackageName()).append(" ");if(sb.getId()==AdhanService.NOTIFY_ID)inShade=true;}
+   if(!inShade)throw new AssertionError("Friday Dhuhr notification is not in the shade; active=["+ids+"] enabled="+jnm.areNotificationsEnabled()+" log="+Dbg.all(getTargetContext()));
+   for(android.service.notification.StatusBarNotification sb:jnm.getActiveNotifications())
+     if(sb.getId()==AdhanService.NOTIFY_ID && sb.getNotification().actions!=null && sb.getNotification().actions.length>0)
+       throw new AssertionError("Silent notification offers a stop action although nothing is playing");
+   getUiAutomation().performGlobalAction(4);Thread.sleep(1200);
+   Bitmap jn=getUiAutomation().takeScreenshot();
+   if(jn!=null){try(FileOutputStream f=new FileOutputStream(new File(dir,config+"-"+lang+"-NotificationJumuah.png"))){jn.compress(Bitmap.CompressFormat.PNG,100,f);}jn.recycle();}
+   getUiAutomation().performGlobalAction(1);Thread.sleep(300);
+   Cfg.setJumuahSilent(getTargetContext(),false);
+   sp.edit().remove("lastP").remove("lastAt").commit();
+   new AdhanReceiver().onReceive(getTargetContext(),new Intent(getTargetContext(),AdhanReceiver.class).putExtra("prayer",2).putExtra("at",System.currentTimeMillis()));
+   Thread.sleep(1500);
+   if(!Dbg.all(getTargetContext()).contains(started))throw new AssertionError("Friday Dhuhr did not sound with the option off: "+Dbg.all(getTargetContext()));
+   getTargetContext().startService(new Intent(getTargetContext(),AdhanService.class).setAction("stop"));
+   jnm.cancel(AdhanService.NOTIFY_ID);
+   Cfg.setJumuahSilent(getTargetContext(),jDef);
+   Cfg.dowOverride=0;
    // visible fallback alert when the sound cannot play
    Dbg.fallback(getTargetContext(),3,"test");
    Thread.sleep(1000);
@@ -175,7 +231,7 @@ public class UiProbe extends Instrumentation {
    Bitmap fb=getUiAutomation().takeScreenshot();
    if(fb!=null){try(FileOutputStream f=new FileOutputStream(new File(dir,config+"-"+lang+"-NotificationFallback.png"))){fb.compress(Bitmap.CompressFormat.PNG,100,f);}fb.recycle();}
    getUiAutomation().performGlobalAction(1);Thread.sleep(300);
-   result.putString("stream","PASS "+config+" "+lang+": 6 screens launched, root direction correct, qibla pulse edge-triggered, screenshots saved, alarm dedup verified"+hapNote+"\n");finish(Activity.RESULT_OK,result);
+   result.putString("stream","PASS "+config+" "+lang+": 6 screens launched, root direction correct, qibla pulse edge-triggered, Friday Dhuhr silent, screenshots saved, alarm dedup verified"+hapNote+"\n");finish(Activity.RESULT_OK,result);
   }catch(Throwable t){result.putString("stream","FAIL "+android.util.Log.getStackTraceString(t));finish(Activity.RESULT_CANCELED,result);}
  }
 }
