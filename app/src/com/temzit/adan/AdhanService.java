@@ -18,6 +18,7 @@ import android.os.IBinder;
 public class AdhanService extends Service {
     static final String CH = "adhan";
     MediaPlayer mp;
+    boolean keepNotification = false;
 
     static int rawFor(int id) {
         if (id == 1) return R.raw.adhan_user;
@@ -56,9 +57,14 @@ public class AdhanService extends Service {
             stopSelf();
             return START_NOT_STICKY;
         }
-        int snd = Cfg.sound(this, prayer);
+        int snd = Cfg.soundNow(this, prayer);
         if (snd == 10 || snd == 0) {
-            Dbg.log(this, pn + ": إشعار صامت (الأذان مكتوم)", pn + ": silent notification (adhan muted)");
+            // a silent notification stays in the shade until he dismisses it; "no alert" leaves nothing behind
+            keepNotification = snd == 10;
+            if (snd == 10 && Cfg.jumuahSilentNow(this, prayer))
+                Dbg.log(this, pn + ": إشعار بدون صوت (ظهر الجمعة)", pn + ": silent notification (Friday Dhuhr)");
+            else
+                Dbg.log(this, pn + ": إشعار صامت (الأذان مكتوم)", pn + ": silent notification (adhan muted)");
             stopSelf(); return START_NOT_STICKY;
         }
         try {
@@ -102,7 +108,7 @@ public class AdhanService extends Service {
 
     @Override public void onDestroy() {
         if (mp != null) { try { mp.release(); } catch (Exception e) { } mp = null; }
-        stopForeground(true);
+        stopForeground(!keepNotification);
         super.onDestroy();
     }
 }

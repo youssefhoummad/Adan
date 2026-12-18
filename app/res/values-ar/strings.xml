@@ -121,4 +121,8 @@
 <string name="text_119">الافتراضية (مسجد الحسن الثاني)</string>
 <string name="text_120">من الجهاز</string>
 <string name="text_121">الصورة الافتراضية لبطاقة الصلاة القادمة: مسجد الحسن الثاني بالدار البيضاء (عبر TripAdvisor).\n\n</string>
+<string name="text_122">ظهر الجمعة</string>
+<string name="text_123">إشعار بدون صوت</string>
+<string name="text_124">الصوت كالمعتاد</string>
+<string name="text_125">يوم الجمعة يُؤذَّن الظهر في المسجد، فالتطبيق يُظهر إشعاراً بلا صوت. اضغط الصف لتشغيل الأذان بدلاً منه.</string>
 </resources>
