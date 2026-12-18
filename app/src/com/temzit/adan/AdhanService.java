@@ -17,8 +17,9 @@ import android.os.IBinder;
 
 public class AdhanService extends Service {
     static final String CH = "adhan";
+    /** Id of the silent notification. It is posted as a plain notification so it outlives the service. */
+    static final int NOTIFY_ID = 9;
     MediaPlayer mp;
-    boolean keepNotification = false;
 
     static int rawFor(int id) {
         if (id == 1) return R.raw.adhan_user;
@@ -59,11 +60,9 @@ public class AdhanService extends Service {
         }
         int snd = Cfg.soundNow(this, prayer);
         if (snd == 10 || snd == 0) {
-            // a silent notification stays in the shade until he dismisses it; "no alert" leaves nothing behind.
-            // Detach it from the service now, while the service is still alive: the system drops a foreground
-            // notification when the service dies, and re-posting it as a plain notification makes sure it stays.
-            keepNotification = snd == 10;
-            if (keepNotification) { stopForeground(false); nm.notify(7, n); }
+            // A silent notification has to outlive the service, so it is posted as a plain notification and the
+            // foreground copy tied to the service is dropped. "No alert" leaves nothing behind.
+            if (snd == 10) { nm.notify(NOTIFY_ID, n); stopForeground(true); }
             if (snd == 10 && Cfg.jumuahSilentNow(this, prayer))
                 Dbg.log(this, pn + ": إشعار بدون صوت (ظهر الجمعة)", pn + ": silent notification (Friday Dhuhr)");
             else
@@ -111,7 +110,7 @@ public class AdhanService extends Service {
 
     @Override public void onDestroy() {
         if (mp != null) { try { mp.release(); } catch (Exception e) { } mp = null; }
-        stopForeground(!keepNotification);
+        stopForeground(true);
         super.onDestroy();
     }
 }

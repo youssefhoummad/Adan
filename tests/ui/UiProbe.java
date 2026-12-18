@@ -203,9 +203,11 @@ public class UiProbe extends Instrumentation {
    String jlog=Dbg.all(getTargetContext());
    if(!jlog.contains(silentMark))throw new AssertionError("Friday Dhuhr log line missing: "+jlog);
    if(jlog.contains(started))throw new AssertionError("Friday Dhuhr played the adhan");
+   NotificationManager jnm=(NotificationManager)getTargetContext().getSystemService(Context.NOTIFICATION_SERVICE);
    boolean inShade=false;
-   for(android.service.notification.StatusBarNotification sb:((NotificationManager)getTargetContext().getSystemService(Context.NOTIFICATION_SERVICE)).getActiveNotifications())if(sb.getId()==7)inShade=true;
-   if(!inShade)throw new AssertionError("Friday Dhuhr notification is not in the shade");
+   StringBuilder ids=new StringBuilder();
+   for(android.service.notification.StatusBarNotification sb:jnm.getActiveNotifications()){ids.append(sb.getId()).append(":").append(sb.getPackageName()).append(" ");if(sb.getId()==AdhanService.NOTIFY_ID)inShade=true;}
+   if(!inShade)throw new AssertionError("Friday Dhuhr notification is not in the shade; active=["+ids+"] enabled="+jnm.areNotificationsEnabled()+" log="+Dbg.all(getTargetContext()));
    getUiAutomation().performGlobalAction(4);Thread.sleep(1200);
    Bitmap jn=getUiAutomation().takeScreenshot();
    if(jn!=null){try(FileOutputStream f=new FileOutputStream(new File(dir,config+"-"+lang+"-NotificationJumuah.png"))){jn.compress(Bitmap.CompressFormat.PNG,100,f);}jn.recycle();}
@@ -216,7 +218,7 @@ public class UiProbe extends Instrumentation {
    Thread.sleep(1500);
    if(!Dbg.all(getTargetContext()).contains(started))throw new AssertionError("Friday Dhuhr did not sound with the option off: "+Dbg.all(getTargetContext()));
    getTargetContext().startService(new Intent(getTargetContext(),AdhanService.class).setAction("stop"));
-   ((NotificationManager)getTargetContext().getSystemService(Context.NOTIFICATION_SERVICE)).cancel(7);
+   jnm.cancel(AdhanService.NOTIFY_ID);
    Cfg.setJumuahSilent(getTargetContext(),jDef);
    Cfg.dowOverride=0;
    // visible fallback alert when the sound cannot play
