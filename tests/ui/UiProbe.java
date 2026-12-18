@@ -208,6 +208,9 @@ public class UiProbe extends Instrumentation {
    StringBuilder ids=new StringBuilder();
    for(android.service.notification.StatusBarNotification sb:jnm.getActiveNotifications()){ids.append(sb.getId()).append(":").append(sb.getPackageName()).append(" ");if(sb.getId()==AdhanService.NOTIFY_ID)inShade=true;}
    if(!inShade)throw new AssertionError("Friday Dhuhr notification is not in the shade; active=["+ids+"] enabled="+jnm.areNotificationsEnabled()+" log="+Dbg.all(getTargetContext()));
+   for(android.service.notification.StatusBarNotification sb:jnm.getActiveNotifications())
+     if(sb.getId()==AdhanService.NOTIFY_ID && sb.getNotification().actions!=null && sb.getNotification().actions.length>0)
+       throw new AssertionError("Silent notification offers a stop action although nothing is playing");
    getUiAutomation().performGlobalAction(4);Thread.sleep(1200);
    Bitmap jn=getUiAutomation().takeScreenshot();
    if(jn!=null){try(FileOutputStream f=new FileOutputStream(new File(dir,config+"-"+lang+"-NotificationJumuah.png"))){jn.compress(Bitmap.CompressFormat.PNG,100,f);}jn.recycle();}
