@@ -32,6 +32,8 @@ public class SettingsActivity extends Activity {
     static MediaPlayer preview;
     static int pendingPrayer = -1;
     static Runnable pendingDone;
+    /** Value labels of the rows that can change in place, so a change never has to rebuild the screen. */
+    final java.util.HashMap<String, TextView> rowValue = new java.util.HashMap<>();
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -105,16 +107,19 @@ public class SettingsActivity extends Activity {
             try { getContentResolver().takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (Exception e) { }
             Cfg.setCardBgUri(this, u.toString());
             Cfg.setCardBg(this, 2);
-            build();
+            setRow(L.t(this, "صورة الخلفية"), cardBgName());
             return;
         }
         if (req == REQ_FILE && res == RESULT_OK && data != null && data.getData() != null) {
             Uri u = data.getData();
             try { getContentResolver().takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (Exception e) { }
             Cfg.setCustomUri(this, u.toString());
-            if (pendingPrayer >= 0) { Cfg.setSound(this, pendingPrayer, 9); Alarms.scheduleNext(this); }
+            if (pendingPrayer >= 0) {
+                Cfg.setSound(this, pendingPrayer, 9);
+                Alarms.scheduleNext(this);
+                setRow(L.t(this, Cfg.PRAYERS[pendingPrayer]), soundLabel(pendingPrayer));
+            }
             pendingPrayer = -1;
-            build();
         }
     }
 
@@ -133,7 +138,7 @@ public class SettingsActivity extends Activity {
                 return;
             }
             Cfg.setCardBg(this, sel[0]);
-            build();
+            setRow(L.t(this, "صورة الخلفية"), cardBgName());
         });
         b.setNegativeButton(L.t(this, "إلغاء"), null);
         b.show();
@@ -158,12 +163,35 @@ public class SettingsActivity extends Activity {
         r.addView(t, ui.lp(0, -2, 1, 0, 0, 0, 0));
         v.setMaxWidth(ui.dp(ui.tablet() ? 240 : 154));
         v.setGravity(Gravity.END);
+        rowValue.put(title, v);
         r.addView(v);
         if (l != null) r.setOnClickListener(l);
         return r;
     }
 
+    /** Update one row's value in place: no rebuild, no scroll change. */
+    void setRow(String title, String value) {
+        TextView v = rowValue.get(title);
+        if (v != null && !value.contentEquals(v.getText())) v.setText(value);
+    }
+
+    String soundLabel(int i) {
+        int s = Cfg.soundRaw(this, i);
+        return s == 0 ? L.t(this, "بدون") : Cfg.soundName(this, s) + (Cfg.muted(this, i) ? L.t(this, " (مكتوم)") : "");
+    }
+
+    String jumuahLabel() { return L.t(this, Cfg.jumuahSilent(this) ? "إشعار بدون صوت" : "الصوت كالمعتاد"); }
+
+    /** Re-colour or re-language the screen: one swap, same scroll position, no empty frame in between. */
+    void rebuild() {
+        scrollY = ui.scroll == null ? 0 : ui.scroll.getScrollY();
+        ui = new Ui(this);
+        ui.rtl(this);
+        build();
+    }
+
     void build() {
+        rowValue.clear();
         LinearLayout root = ui.vbox();
         root.setPadding(ui.dp(20), ui.dp(20), ui.dp(20), ui.dp(28));
         TextView title = ui.tv(L.t(SettingsActivity.this, "الإعدادات"), 22, ui.text, true);
@@ -190,8 +218,8 @@ public class SettingsActivity extends Activity {
         TextView val = ui.tv((Cfg.hijriAdj(this) > 0 ? "+" : "") + Cfg.hijriAdj(this), 18, ui.text, true);
         val.setTextDirection(View.TEXT_DIRECTION_LTR);
         val.setGravity(Gravity.CENTER);
-        minus.setOnClickListener(v -> { Cfg.setHijriAdj(this, Math.max(-3, Cfg.hijriAdj(this) - 1)); build(); });
-        plus.setOnClickListener(v -> { Cfg.setHijriAdj(this, Math.min(3, Cfg.hijriAdj(this) + 1)); build(); });
+        minus.setOnClickListener(v -> { Cfg.setHijriAdj(this, Math.max(-3, Cfg.hijriAdj(this) - 1)); val.setText((Cfg.hijriAdj(this) > 0 ? "+" : "") + Cfg.hijriAdj(this)); });
+        plus.setOnClickListener(v -> { Cfg.setHijriAdj(this, Math.min(3, Cfg.hijriAdj(this) + 1)); val.setText((Cfg.hijriAdj(this) > 0 ? "+" : "") + Cfg.hijriAdj(this)); });
         hr.addView(ht, ui.lp(0, -2, 1, 0, 0, 0, 0));
         hr.addView(plus, new LinearLayout.LayoutParams(ui.dp(44), ui.dp(44)));
         hr.addView(val, ui.lp(ui.dp(44), -2, 0, 0, 0, 0, 0));
@@ -204,14 +232,13 @@ public class SettingsActivity extends Activity {
         LinearLayout c3 = ui.cardBox();
         for (int i = 0; i < 6; i++) {
             final int idx = i;
-            int s = Cfg.soundRaw(this, i);
-            c3.addView(item(L.t(this, Cfg.PRAYERS[i]), s == 0 ? L.t(SettingsActivity.this, "بدون") : Cfg.soundName(this, s) + (Cfg.muted(this, i) ? L.t(SettingsActivity.this, " (مكتوم)") : ""), v -> pickSound(this, idx, this::build)));
+            c3.addView(item(L.t(this, Cfg.PRAYERS[i]), soundLabel(i), v -> pickSound(this, idx, () -> setRow(L.t(this, Cfg.PRAYERS[idx]), soundLabel(idx)))));
         }
-        // Friday Dhuhr: the adhan is given at the mosque, so a notification without sound is the default
-        c3.addView(item(L.t(this, "ظهر الجمعة"), L.t(this, Cfg.jumuahSilent(this) ? "إشعار بدون صوت" : "الصوت كالمعتاد"), v -> {
+        // Friday: the adhan is given at the mosque, so a notification without sound is the default
+        c3.addView(item(L.t(this, "الجمعة"), jumuahLabel(), v -> {
             Cfg.setJumuahSilent(this, !Cfg.jumuahSilent(this));
             Alarms.scheduleNext(this);
-            build();
+            setRow(L.t(this, "الجمعة"), jumuahLabel());
         }));
         root.addView(c3);
         TextView jh = ui.tv(L.t(SettingsActivity.this, "يوم الجمعة يُؤذَّن الظهر في المسجد، فالتطبيق يُظهر إشعاراً بلا صوت. اضغط الصف لتشغيل الأذان بدلاً منه."), 12, ui.sub, false);
@@ -267,7 +294,7 @@ public class SettingsActivity extends Activity {
             TextView ck = ui.tv(on ? "✓" : "", 18, ui.accentTx, true);
             r.addView(nm, ui.lp(0, -2, 1, 0, 0, 0, 0));
             r.addView(ck);
-            r.setOnClickListener(v -> { Cfg.setTheme(this, idx); ui = new Ui(this); ui.rtl(this); build(); });
+            r.setOnClickListener(v -> { Cfg.setTheme(this, idx); rebuild(); });
             c4.addView(r);
         }
         root.addView(c4);
@@ -323,17 +350,25 @@ public class SettingsActivity extends Activity {
             }
             root.addView(columns);
         }
+        // the window background comes from the system theme, which can disagree with the app theme:
+        // paint it with the app's own colour so swapping the screen never shows a white frame
+        getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(ui.bg));
         setContentView(ui.page(this, root, 3));
         final android.widget.ScrollView sc = ui.scroll;
         final int keep = scrollY;
         sc.setOnScrollChangeListener((v, x, y, ox, oy) -> scrollY = y);
-        if (keep > 0) sc.post(() -> sc.scrollTo(0, keep));
+        if (keep > 0) sc.getViewTreeObserver().addOnGlobalLayoutListener(new android.view.ViewTreeObserver.OnGlobalLayoutListener() {
+            @Override public void onGlobalLayout() {
+                sc.getViewTreeObserver().removeOnGlobalLayoutListener(this);
+                sc.scrollTo(0, keep);
+            }
+        });
     }
 
     void chooseLanguage(String lang) {
         if (Cfg.p(this).getString("language","ar").equals(lang)) return;
         Cfg.p(this).edit().putString("language",lang).apply();
-        recreate();
+        rebuild();
     }
     TextView step(String sym) {
         TextView t = ui.tv(sym, 22, ui.accentTx, true);
@@ -369,7 +404,7 @@ public class SettingsActivity extends Activity {
             col.addView(nm);
             col.setOnClickListener(v -> {
                 if (accentRow) Cfg.setAccent(this, idx); else Cfg.setIcon(this, idx);
-                ui = new Ui(this); ui.rtl(this); build();
+                rebuild();
             });
             cr.addView(col, ui.lp(0, -2, 1, 0, 0, 0, 0));
         }
@@ -409,7 +444,7 @@ public class SettingsActivity extends Activity {
             Cfg.setCity(this, idx.get(pos));
             Alarms.scheduleNext(this);
             d.dismiss();
-            build();
+            setRow(L.t(this, "المدينة"), Cfg.cityName(this));
         });
         d.show();
     }
@@ -431,7 +466,7 @@ public class SettingsActivity extends Activity {
                         if (Math.abs(a) > 66 || Math.abs(b) > 180 || e < -100 || e > 6000) throw new NumberFormatException();
                         Cfg.setCustom(this, a, b, e);
                         Alarms.scheduleNext(this);
-                        build();
+                        setRow(L.t(this, "المدينة"), Cfg.cityName(this));
                     } catch (Exception ex) { Toast.makeText(this, L.t(SettingsActivity.this, "قيم غير صالحة"), Toast.LENGTH_SHORT).show(); }
                 }).setNegativeButton(L.t(SettingsActivity.this, "إلغاء"), null).show();
     }

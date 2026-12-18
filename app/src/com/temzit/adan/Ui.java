@@ -43,6 +43,7 @@ final class Ui {
     void rtl(Activity a) {
         a.setRequestedOrientation(c.getResources().getConfiguration().smallestScreenWidthDp >= 600 ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
         a.getWindow().getDecorView().setLayoutDirection(L.en(c) ? View.LAYOUT_DIRECTION_LTR : View.LAYOUT_DIRECTION_RTL);
+        a.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(bg));
         a.getWindow().setStatusBarColor(bg);
         a.getWindow().setNavigationBarColor(bg);
         int f = dark ? 0 : (View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | (android.os.Build.VERSION.SDK_INT >= 26 ? View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR : 0));
