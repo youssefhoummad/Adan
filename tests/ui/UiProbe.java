@@ -10,6 +10,7 @@ import android.widget.*;
 import java.io.*;
 public class UiProbe extends Instrumentation {
  Bundle args;
+ int topIn(android.widget.ScrollView sc, View v) { int off=v.getTop(); android.view.ViewParent p=v.getParent(); while(p instanceof View && p!=sc){off+=((View)p).getTop();p=((View)p).getParent();} return off; }
  View findText(View v, String s) {
   if(v instanceof TextView && s.equals(((TextView)v).getText().toString())) return v;
   if(v instanceof ViewGroup) for(int i=0;i<((ViewGroup)v).getChildCount();i++){ View r=findText(((ViewGroup)v).getChildAt(i),s); if(r!=null) return r; }
@@ -123,26 +124,75 @@ public class UiProbe extends Instrumentation {
      waitForIdleSync();Thread.sleep(400);
      Bitmap lg=getUiAutomation().takeScreenshot();
      if(lg!=null){try(FileOutputStream f=new FileOutputStream(new File(dir,config+"-"+lang+"-SettingsActivity-log.png"))){lg.compress(Bitmap.CompressFormat.PNG,100,f);}lg.recycle();}
-     View jum=findText(sa.ui.scroll,L.t(a,"ظهر الجمعة"));
-     if(jum==null)throw new AssertionError("Friday Dhuhr row missing");
-     int joff=jum.getTop();android.view.ViewParent jpar=jum.getParent();
-     while(jpar instanceof View && jpar!=sa.ui.scroll){joff+=((View)jpar).getTop();jpar=((View)jpar).getParent();}
-     final int jy=Math.max(0,joff-140);
-     runOnMainSync(()->sa.ui.scroll.scrollTo(0,jy));
+     View jum=findText(sa.ui.scroll,L.t(a,"الجمعة"));
+     if(jum==null)throw new AssertionError("Friday row missing");
+     if(findText(sa.ui.scroll,L.t(a,"ظهر الجمعة"))!=null)throw new AssertionError("Old Friday label still on screen");
+     runOnMainSync(()->sa.ui.scroll.scrollTo(0,Math.max(0,topIn(sa.ui.scroll,jum)-140)));
      waitForIdleSync();Thread.sleep(400);
      Bitmap jm=getUiAutomation().takeScreenshot();
      if(jm!=null){try(FileOutputStream f=new FileOutputStream(new File(dir,config+"-"+lang+"-SettingsActivity-jumuah.png"))){jm.compress(Bitmap.CompressFormat.PNG,100,f);}jm.recycle();}
      boolean jb=Cfg.jumuahSilent(a);
+     final android.widget.ScrollView scj=sa.ui.scroll;
+     final int jy0=scj.getScrollY();
      final View jrow=(View)jum.getParent();
      runOnMainSync(()->jrow.performClick());
-     waitForIdleSync();Thread.sleep(200);
-     if(Cfg.jumuahSilent(a)==jb)throw new AssertionError("Friday Dhuhr row did not toggle");
-     View jum2=findText(sa.ui.scroll,L.t(a,"ظهر الجمعة"));
-     if(jum2==null)throw new AssertionError("Friday Dhuhr row lost after toggle");
+     waitForIdleSync();Thread.sleep(300);
+     if(Cfg.jumuahSilent(a)==jb)throw new AssertionError("Friday row did not toggle");
+     if(sa.ui.scroll!=scj)throw new AssertionError("Friday row rebuilt the screen instead of updating in place");
+     if(sa.ui.scroll.getScrollY()!=jy0)throw new AssertionError("Friday row moved the screen: "+jy0+" -> "+sa.ui.scroll.getScrollY());
+     if(findText(sa.ui.scroll,L.t(a,jb?"الصوت كالمعتاد":"إشعار بدون صوت"))==null)throw new AssertionError("Friday row value did not update in place");
+     View jum2=findText(sa.ui.scroll,L.t(a,"الجمعة"));
+     if(jum2==null)throw new AssertionError("Friday row lost after toggle");
      final View jrow2=(View)jum2.getParent();
      runOnMainSync(()->jrow2.performClick());
-     waitForIdleSync();Thread.sleep(200);
-     if(Cfg.jumuahSilent(a)!=jb)throw new AssertionError("Friday Dhuhr row did not toggle back");
+     waitForIdleSync();Thread.sleep(300);
+     if(Cfg.jumuahSilent(a)!=jb)throw new AssertionError("Friday row did not toggle back");
+     if(sa.ui.scroll!=scj)throw new AssertionError("Friday row rebuilt the screen on the way back");
+     // a colour change re-colours the screen: it must keep the scroll position instead of jumping to the top
+     View th=findText(sa.ui.scroll,L.t(a,"المظهر"));
+     if(th==null)throw new AssertionError("Theme section missing");
+     runOnMainSync(()->sa.ui.scroll.scrollTo(0,Math.max(0,topIn(sa.ui.scroll,th)-120)));
+     waitForIdleSync();Thread.sleep(400);
+     int ty0=sa.ui.scroll.getScrollY();
+     int th0=Cfg.theme(a), ac0=Cfg.accentIndex(a);
+     View dk=findText(sa.ui.scroll,L.t(a,"داكن"));
+     if(dk==null)throw new AssertionError("Dark theme row missing");
+     final View dkr=(View)dk.getParent();
+     runOnMainSync(()->dkr.performClick());
+     waitForIdleSync();Thread.sleep(600);
+     if(Cfg.theme(a)!=2)throw new AssertionError("Theme did not change");
+     if(Math.abs(sa.ui.scroll.getScrollY()-ty0)>2)throw new AssertionError("Theme change moved the screen: "+ty0+" -> "+sa.ui.scroll.getScrollY());
+     Bitmap ths=getUiAutomation().takeScreenshot();
+     if(ths!=null){try(FileOutputStream f=new FileOutputStream(new File(dir,config+"-"+lang+"-SettingsActivity-theme.png"))){ths.compress(Bitmap.CompressFormat.PNG,100,f);}ths.recycle();}
+     int ty1=sa.ui.scroll.getScrollY();
+     View gd=findText(sa.ui.scroll,L.t(a,"ذهبي"));
+     if(gd==null)throw new AssertionError("Accent row missing after the theme change");
+     // the flash: the window must be painted with the app colour (never the white theme background),
+     // the activity must not be recreated, and the frames across the change are recorded to be checked
+     android.graphics.drawable.Drawable wb=a.getWindow().getDecorView().getBackground();
+     if(!(wb instanceof android.graphics.drawable.ColorDrawable)||((android.graphics.drawable.ColorDrawable)wb).getColor()!=sa.ui.bg)
+       throw new AssertionError("Window background is not the app colour: "+wb);
+     final View deco0=a.getWindow().getDecorView();
+     final java.io.File vid=new File(dir,"flash-"+config+"-"+lang+".mp4");
+     Thread rec=new Thread(()->{ try{
+       android.os.ParcelFileDescriptor p=getUiAutomation().executeShellCommand("screenrecord --time-limit 6 --bit-rate 4000000 "+vid.getAbsolutePath());
+       java.io.InputStream is=new java.io.FileInputStream(p.getFileDescriptor());
+       byte[] buf=new byte[4096]; while(is.read(buf)>=0){ }
+       is.close(); p.close();
+     }catch(Exception e){} });
+     rec.start();
+     Thread.sleep(1500);
+     final View gdr=(View)gd.getParent();
+     runOnMainSync(()->gdr.performClick());
+     waitForIdleSync();Thread.sleep(3000);
+     rec.join(8000);
+     if(a.isDestroyed()||a.isFinishing())throw new AssertionError("Settings activity was recreated by a preference change");
+     if(a.getWindow().getDecorView()!=deco0)throw new AssertionError("Window was rebuilt by a preference change");
+     if(vid.length()<10000)throw new AssertionError("No recording of the change: "+vid.length()+" bytes");
+     if(Cfg.accentIndex(a)==ac0)throw new AssertionError("Accent did not change");
+     if(Math.abs(sa.ui.scroll.getScrollY()-ty1)>2)throw new AssertionError("Accent change moved the screen: "+ty1+" -> "+sa.ui.scroll.getScrollY());
+     Cfg.setTheme(a,th0);Cfg.setAccent(a,ac0);
+     runOnMainSync(()->sa.rebuild());waitForIdleSync();Thread.sleep(300);
      runOnMainSync(()->sa.ui.scroll.scrollTo(0,0));
      waitForIdleSync();
     }
@@ -231,7 +281,7 @@ public class UiProbe extends Instrumentation {
    Bitmap fb=getUiAutomation().takeScreenshot();
    if(fb!=null){try(FileOutputStream f=new FileOutputStream(new File(dir,config+"-"+lang+"-NotificationFallback.png"))){fb.compress(Bitmap.CompressFormat.PNG,100,f);}fb.recycle();}
    getUiAutomation().performGlobalAction(1);Thread.sleep(300);
-   result.putString("stream","PASS "+config+" "+lang+": 6 screens launched, root direction correct, qibla pulse edge-triggered, Friday Dhuhr silent, screenshots saved, alarm dedup verified"+hapNote+"\n");finish(Activity.RESULT_OK,result);
+   result.putString("stream","PASS "+config+" "+lang+": 6 screens launched, root direction correct, qibla pulse edge-triggered, Friday row in place, colour changes keep the scroll, screenshots saved, alarm dedup verified"+hapNote+"\n");finish(Activity.RESULT_OK,result);
   }catch(Throwable t){result.putString("stream","FAIL "+android.util.Log.getStackTraceString(t));finish(Activity.RESULT_CANCELED,result);}
  }
 }
