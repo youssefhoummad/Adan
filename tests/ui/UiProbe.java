@@ -148,6 +148,30 @@ public class UiProbe extends Instrumentation {
      waitForIdleSync();Thread.sleep(300);
      if(Cfg.jumuahSilent(a)!=jb)throw new AssertionError("Friday row did not toggle back");
      if(sa.ui.scroll!=scj)throw new AssertionError("Friday row rebuilt the screen on the way back");
+     // flip to silence: the row sits in the volume card, toggles in place and keeps the scroll
+     View ff=findText(sa.ui.scroll,L.t(a,"خفض الصوت عند قلب الهاتف"));
+     if(ff==null)throw new AssertionError("Face-down fade row missing");
+     runOnMainSync(()->sa.ui.scroll.scrollTo(0,Math.max(0,topIn(sa.ui.scroll,ff)-140)));
+     waitForIdleSync();Thread.sleep(400);
+     Bitmap ffs=getUiAutomation().takeScreenshot();
+     if(ffs!=null){try(FileOutputStream f=new FileOutputStream(new File(dir,config+"-"+lang+"-SettingsActivity-flipfade.png"))){ffs.compress(Bitmap.CompressFormat.PNG,100,f);}ffs.recycle();}
+     boolean fdef=Cfg.flipFade(a);
+     if(!fdef)throw new AssertionError("Face-down fade is off by default");
+     final android.widget.ScrollView scf=sa.ui.scroll;
+     final int fy0=scf.getScrollY();
+     final View frow=(View)ff.getParent();
+     runOnMainSync(()->frow.performClick());
+     waitForIdleSync();Thread.sleep(300);
+     if(Cfg.flipFade(a)==fdef)throw new AssertionError("Face-down row did not toggle");
+     if(sa.ui.scroll!=scf)throw new AssertionError("Face-down row rebuilt the screen instead of updating in place");
+     if(sa.ui.scroll.getScrollY()!=fy0)throw new AssertionError("Face-down row moved the screen: "+fy0+" -> "+sa.ui.scroll.getScrollY());
+     if(findText(sa.ui.scroll,L.t(a,Cfg.flipFade(a)?"مفعّل":"متوقف"))==null)throw new AssertionError("Face-down row value did not update in place");
+     View ff2=findText(sa.ui.scroll,L.t(a,"خفض الصوت عند قلب الهاتف"));
+     if(ff2==null)throw new AssertionError("Face-down row lost after the toggle");
+     final View frow2=(View)ff2.getParent();
+     runOnMainSync(()->frow2.performClick());
+     waitForIdleSync();Thread.sleep(300);
+     if(Cfg.flipFade(a)!=fdef)throw new AssertionError("Face-down row did not toggle back");
      // a colour change re-colours the screen: it must keep the scroll position instead of jumping to the top
      View th=findText(sa.ui.scroll,L.t(a,"المظهر"));
      if(th==null)throw new AssertionError("Theme section missing");
@@ -281,6 +305,31 @@ public class UiProbe extends Instrumentation {
    Bitmap fb=getUiAutomation().takeScreenshot();
    if(fb!=null){try(FileOutputStream f=new FileOutputStream(new File(dir,config+"-"+lang+"-NotificationFallback.png"))){fb.compress(Bitmap.CompressFormat.PNG,100,f);}fb.recycle();}
    getUiAutomation().performGlobalAction(1);Thread.sleep(300);
+   // flip to silence: the detector and the two-second ramp, on the app's own class
+   if(!FlipFade.faceDown(0.2f,-0.4f,-9.6f))throw new AssertionError("A phone face down on the floor is not detected");
+   if(FlipFade.faceDown(0f,0f,9.6f)||FlipFade.faceDown(0f,9.8f,0f)||FlipFade.faceDown(0f,0f,-4f)||FlipFade.faceDown(8f,1f,-7f))
+     throw new AssertionError("A phone that is not face down counts as face down");
+   if(FlipFade.DURATION_MS!=2000)throw new AssertionError("The fade is not two seconds: "+FlipFade.DURATION_MS);
+   if(Math.abs(FlipFade.gainAt(1f,1000)-0.5f)>0.01f)throw new AssertionError("The fade is not half way at one second: "+FlipFade.gainAt(1f,1000));
+   if(FlipFade.gainAt(1f,2000)!=0f)throw new AssertionError("The fade does not end in silence");
+   float prevg=1f;int fsteps=0;
+   for(long t=0;t<=2000;t+=FlipFade.STEP_MS){float g=FlipFade.gainAt(1f,t);if(g>prevg)throw new AssertionError("The fade rises at "+t+" ms");prevg=g;fsteps++;}
+   if(fsteps<80)throw new AssertionError("The fade has too few steps to be smooth: "+fsteps);
+   // audio focus: with something else playing, the adhan must take the focus so the other app pauses
+   AudioManager fam=(AudioManager)getTargetContext().getSystemService(Context.AUDIO_SERVICE);
+   final int[] lost={Integer.MIN_VALUE};
+   android.media.AudioAttributes faa=new android.media.AudioAttributes.Builder()
+     .setUsage(android.media.AudioAttributes.USAGE_MEDIA).setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC).build();
+   android.media.AudioFocusRequest myFocus=new android.media.AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+     .setAudioAttributes(faa).setOnAudioFocusChangeListener(c->lost[0]=c).build();
+   if(fam.requestAudioFocus(myFocus)!=AudioManager.AUDIOFOCUS_REQUEST_GRANTED)throw new AssertionError("Could not hold the audio focus for the test");
+   sp.edit().remove("lastP").remove("lastAt").commit();
+   new AdhanReceiver().onReceive(getTargetContext(),new Intent(getTargetContext(),AdhanReceiver.class).putExtra("prayer",4).putExtra("at",System.currentTimeMillis()));
+   Thread.sleep(1500);
+   if(lost[0]!=AudioManager.AUDIOFOCUS_LOSS&&lost[0]!=AudioManager.AUDIOFOCUS_LOSS_TRANSIENT)
+     throw new AssertionError("The adhan did not take the audio focus, so another app can play underneath it: "+lost[0]);
+   fam.abandonAudioFocusRequest(myFocus);
+   getTargetContext().startService(new Intent(getTargetContext(),AdhanService.class).setAction("stop"));
    result.putString("stream","PASS "+config+" "+lang+": 6 screens launched, root direction correct, qibla pulse edge-triggered, Friday row in place, colour changes keep the scroll, screenshots saved, alarm dedup verified"+hapNote+"\n");finish(Activity.RESULT_OK,result);
   }catch(Throwable t){result.putString("stream","FAIL "+android.util.Log.getStackTraceString(t));finish(Activity.RESULT_CANCELED,result);}
  }

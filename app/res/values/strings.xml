@@ -125,4 +125,8 @@
 <string name="text_123">Notification, no sound</string>
 <string name="text_124">Sound as usual</string>
 <string name="text_125">On Friday the Dhuhr adhan is given at the mosque, so the app shows a notification without sound. Tap the row to play the adhan instead.</string>
+<string name="text_126">Fade when turned face down</string>
+<string name="text_127">On</string>
+<string name="text_128">Off</string>
+<string name="text_129">Turning the phone face down fades the adhan to silence over two seconds. The sound does not come back when you turn the phone over again.</string>
 </resources>

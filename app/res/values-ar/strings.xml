@@ -125,4 +125,8 @@
 <string name="text_123">إشعار بدون صوت</string>
 <string name="text_124">الصوت كالمعتاد</string>
 <string name="text_125">يوم الجمعة يُؤذَّن الظهر في المسجد، فالتطبيق يُظهر إشعاراً بلا صوت. اضغط الصف لتشغيل الأذان بدلاً منه.</string>
+<string name="text_126">خفض الصوت عند قلب الهاتف</string>
+<string name="text_127">مفعّل</string>
+<string name="text_128">متوقف</string>
+<string name="text_129">عند قلب الهاتف على وجهه يخفّ صوت الأذان تدريجياً خلال ثانيتين حتى يسكت. لا يعود الصوت إذا أعدت الهاتف إلى وضعه.</string>
 </resources>

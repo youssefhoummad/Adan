@@ -180,6 +180,8 @@ public class SettingsActivity extends Activity {
         return s == 0 ? L.t(this, "بدون") : Cfg.soundName(this, s) + (Cfg.muted(this, i) ? L.t(this, " (مكتوم)") : "");
     }
 
+    String flipLabel() { return L.t(this, Cfg.flipFade(this) ? "مفعّل" : "متوقف"); }
+
     String jumuahLabel() { return L.t(this, Cfg.jumuahSilent(this) ? "إشعار بدون صوت" : "الصوت كالمعتاد"); }
 
     /** Re-colour or re-language the screen: one swap, same scroll position, no empty frame in between. */
@@ -266,6 +268,11 @@ public class SettingsActivity extends Activity {
         vr.addView(sb, ui.lp(0, -2, 1, 0, 0, 12, 0));
         vr.addView(vl, ui.lp(ui.dp(52), -2, 0, 0, 0, 0, 0));
         cv.addView(vr);
+        cv.addView(item(L.t(this, "خفض الصوت عند قلب الهاتف"), flipLabel(), v -> {
+            Cfg.setFlipFade(this, !Cfg.flipFade(this));
+            setRow(L.t(this, "خفض الصوت عند قلب الهاتف"), flipLabel());
+        }));
+        cv.addView(ui.tv(L.t(SettingsActivity.this, "عند قلب الهاتف على وجهه يخفّ صوت الأذان تدريجياً خلال ثانيتين حتى يسكت. لا يعود الصوت إذا أعدت الهاتف إلى وضعه."), 12, ui.sub, false));
         cv.addView(ui.tv(L.t(SettingsActivity.this, "يعمل على مستوى صوت المنبّه في الهاتف: يخفّض الأذان ولا يرفعه فوق ما يسمح به الهاتف. عند ترك الشريط يُسمَع الصوت للمعاينة."), 12, ui.sub, false));
         root.addView(cv);
 

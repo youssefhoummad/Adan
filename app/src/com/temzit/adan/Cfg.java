@@ -92,6 +92,10 @@ final class Cfg {
         return L.t(c, SOUND_NAMES[0]);
     }
 
+    /** Turning the phone face down fades the adhan to silence in two seconds. On by default; the row in the settings turns it off. */
+    static boolean flipFade(Context c) { return p(c).getBoolean("flipfade", true); }
+    static void setFlipFade(Context c, boolean v) { p(c).edit().putBoolean("flipfade", v).apply(); }
+
     static int volume(Context c) { return Math.max(10, Math.min(100, p(c).getInt("vol", 100))); }
     static void setVolume(Context c, int v) { p(c).edit().putInt("vol", v).apply(); }
     /** Player gain 0..1 from the slider: squared curve so the low half is finer. It only lowers the alarm-stream volume. */
