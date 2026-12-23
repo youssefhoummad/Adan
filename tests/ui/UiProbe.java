@@ -57,6 +57,13 @@ public class UiProbe extends Instrumentation {
      runOnMainSync(()->main.updateNext());waitForIdleSync();
      if(main.curAt!=0||!main.l1.getText().toString().equals(L.t(a,"الصلاة القادمة")))throw new AssertionError("Card did not return to next prayer after 30 minutes");
      main.clockSkew=0;runOnMainSync(()->main.updateNext());waitForIdleSync();
+     // 2.24: a sound file picked for a prayer from this screen used to be dropped, because only the settings
+     // screen handled the picker result. The shared path must store it and give it to the prayer it was picked for.
+     SettingsActivity.pendingPrayer=4;
+     SettingsActivity.applyPickedSound(main,new Intent().setData(android.net.Uri.parse("content://com.temzit.adan.proof/picked.mp3")));
+     if(Cfg.soundRaw(a,4)!=9)throw new AssertionError("A file picked from the main screen was dropped: sound "+Cfg.soundRaw(a,4));
+     if(Cfg.customUri(a)==null)throw new AssertionError("The picked file was not remembered");
+     Cfg.setSound(a,4,1);
     }
     if(a instanceof CalendarActivity) {
      CalendarActivity cal=(CalendarActivity)a;String before=cal.selG.getText().toString();
@@ -315,6 +322,30 @@ public class UiProbe extends Instrumentation {
    float prevg=1f;int fsteps=0;
    for(long t=0;t<=2000;t+=FlipFade.STEP_MS){float g=FlipFade.gainAt(1f,t);if(g>prevg)throw new AssertionError("The fade rises at "+t+" ms");prevg=g;fsteps++;}
    if(fsteps<80)throw new AssertionError("The fade has too few steps to be smooth: "+fsteps);
+   // 2.24: an old built-in sound id (2..8, no longer inside the app) is read as the recording that replaced it,
+   // so the alarm is not scheduled for a sound the player cannot open
+   sp.edit().putInt("snd0",3).commit();
+   if(Cfg.soundRaw(getTargetContext(),0)!=1)throw new AssertionError("Old sound id 3 was not read as the recording: "+Cfg.soundRaw(getTargetContext(),0));
+   sp.edit().remove("snd0").commit();
+   // 2.24: a slot whose prayer has already passed today is cancelled, so an alarm left over from another clock
+   // or timezone cannot ring at the minute it was set for in the previous zone
+   android.app.AlarmManager amgr=(android.app.AlarmManager)getTargetContext().getSystemService(Context.ALARM_SERVICE);
+   long[] todayT=Alarms.day(getTargetContext(),java.util.Calendar.getInstance());
+   int pastSlot=-1;
+   for(int i=0;i<6;i++)if(todayT[i]<System.currentTimeMillis()
+       && Cfg.soundOn(getTargetContext(),i,java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_WEEK))!=0){pastSlot=i;break;}
+   if(pastSlot>=0){
+     android.app.PendingIntent spi=android.app.PendingIntent.getBroadcast(getTargetContext(),pastSlot,
+       new Intent(getTargetContext(),AdhanReceiver.class).putExtra("prayer",pastSlot).putExtra("at",0L),
+       android.app.PendingIntent.FLAG_UPDATE_CURRENT|android.app.PendingIntent.FLAG_IMMUTABLE);
+     try { amgr.setExactAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP,System.currentTimeMillis()+120000L,spi); }
+     catch(Exception e){ amgr.set(android.app.AlarmManager.RTC_WAKEUP,System.currentTimeMillis()+120000L,spi); }
+     if(android.app.PendingIntent.getBroadcast(getTargetContext(),pastSlot,new Intent(getTargetContext(),AdhanReceiver.class),android.app.PendingIntent.FLAG_NO_CREATE|android.app.PendingIntent.FLAG_IMMUTABLE)==null)
+       throw new AssertionError("The stale alarm was not there to begin with");
+     Alarms.scheduleNext(getTargetContext());
+     if(android.app.PendingIntent.getBroadcast(getTargetContext(),pastSlot,new Intent(getTargetContext(),AdhanReceiver.class),android.app.PendingIntent.FLAG_NO_CREATE|android.app.PendingIntent.FLAG_IMMUTABLE)!=null)
+       throw new AssertionError("A passed prayer slot kept its old alarm");
+   }
    // audio focus: with something else playing, the adhan must take the focus so the other app pauses
    AudioManager fam=(AudioManager)getTargetContext().getSystemService(Context.AUDIO_SERVICE);
    final int[] lost={Integer.MIN_VALUE};
@@ -330,7 +361,7 @@ public class UiProbe extends Instrumentation {
      throw new AssertionError("The adhan did not take the audio focus, so another app can play underneath it: "+lost[0]);
    fam.abandonAudioFocusRequest(myFocus);
    getTargetContext().startService(new Intent(getTargetContext(),AdhanService.class).setAction("stop"));
-   result.putString("stream","PASS "+config+" "+lang+": 6 screens launched, root direction correct, qibla pulse edge-triggered, Friday row in place, colour changes keep the scroll, screenshots saved, alarm dedup verified"+hapNote+"\n");finish(Activity.RESULT_OK,result);
+   result.putString("stream","PASS "+config+" "+lang+": 6 screens launched, root direction correct, qibla pulse edge-triggered, Friday row in place, colour changes keep the scroll, screenshots saved, alarm dedup verified, picked file kept from the main screen, old sound id repaired, stale alarm dropped"+hapNote+"\n");finish(Activity.RESULT_OK,result);
   }catch(Throwable t){result.putString("stream","FAIL "+android.util.Log.getStackTraceString(t));finish(Activity.RESULT_CANCELED,result);}
  }
 }
