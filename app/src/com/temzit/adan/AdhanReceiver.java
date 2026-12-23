@@ -10,6 +10,7 @@ public class AdhanReceiver extends BroadcastReceiver {
         String a = in.getAction();
         if (a == null && in.hasExtra("prayer")) {
             int p = in.getIntExtra("prayer", 0);
+            if (p < 0 || p >= Cfg.PRAYERS.length) { Alarms.scheduleNext(c); return; }
             long at = in.getLongExtra("at", 0);
             long now = System.currentTimeMillis();
             long late = now - at;

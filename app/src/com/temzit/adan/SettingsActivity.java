@@ -31,7 +31,6 @@ public class SettingsActivity extends Activity {
     int scrollY = 0;
     static MediaPlayer preview;
     static int pendingPrayer = -1;
-    static Runnable pendingDone;
     /** Value labels of the rows that can change in place, so a change never has to rebuild the screen. */
     final java.util.HashMap<String, TextView> rowValue = new java.util.HashMap<>();
 
@@ -86,7 +85,6 @@ public class SettingsActivity extends Activity {
             int id = Cfg.SOUND_IDS[sel[0]];
             if (id == 9) {
                 pendingPrayer = prayer;
-                pendingDone = done;
                 Intent in = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("audio/*");
                 in.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
                 a.startActivityForResult(in, REQ_FILE);
@@ -110,17 +108,23 @@ public class SettingsActivity extends Activity {
             setRow(L.t(this, "صورة الخلفية"), cardBgName());
             return;
         }
-        if (req == REQ_FILE && res == RESULT_OK && data != null && data.getData() != null) {
-            Uri u = data.getData();
-            try { getContentResolver().takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (Exception e) { }
-            Cfg.setCustomUri(this, u.toString());
-            if (pendingPrayer >= 0) {
-                Cfg.setSound(this, pendingPrayer, 9);
-                Alarms.scheduleNext(this);
-                setRow(L.t(this, Cfg.PRAYERS[pendingPrayer]), soundLabel(pendingPrayer));
-            }
-            pendingPrayer = -1;
+        if (req == REQ_FILE && res == RESULT_OK) {
+            int p = applyPickedSound(this, data);
+            if (p >= 0) setRow(L.t(this, Cfg.PRAYERS[p]), soundLabel(p));
         }
+    }
+
+    /** Keeps the adhan file the picker returned and gives the prayer it was chosen for. Shared with the main screen. */
+    static int applyPickedSound(Activity a, Intent data) {
+        int prayer = pendingPrayer;
+        if (data == null || data.getData() == null || prayer < 0) { pendingPrayer = -1; return -1; }
+        Uri u = data.getData();
+        try { a.getContentResolver().takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (Exception e) { }
+        Cfg.setCustomUri(a, u.toString());
+        Cfg.setSound(a, prayer, 9);
+        Alarms.scheduleNext(a);
+        pendingPrayer = -1;
+        return prayer;
     }
 
     /** Card background chooser: none, the bundled default, or an image from the device. */

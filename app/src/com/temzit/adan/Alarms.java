@@ -8,9 +8,6 @@ import android.os.Build;
 import java.util.Calendar;
 
 final class Alarms {
-    /** One alarm slot per prayer for today and tomorrow, so every prayer stands on its own. */
-    static final int SLOTS = 12; // 2 days x 6 prayers
-
     /** Times for a local calendar day with the chosen city. */
     static long[] day(Context c, Calendar cal) {
         double[] p = Cfg.pos(c);
@@ -46,9 +43,14 @@ final class Alarms {
                         else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, t[i], p2);
                     } catch (SecurityException e) {
                         exact = false;
-                        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, t[i], p2);
+                        try { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, t[i], p2); } catch (Exception e2) { }
                     }
                     if (first == 0 || t[i] < first) { first = t[i]; firstP = i; }
+                } else {
+                    // The prayer is already past today, so any alarm still standing in this slot was set for
+                    // another clock or another timezone and would ring at the wrong minute: drop it.
+                    PendingIntent old = PendingIntent.getBroadcast(c, req, new Intent(c, AdhanReceiver.class), PendingIntent.FLAG_NO_CREATE | PendingIntent.FLAG_IMMUTABLE);
+                    if (old != null) { am.cancel(old); old.cancel(); }
                 }
             }
             cal.add(Calendar.DAY_OF_MONTH, 1);

@@ -54,7 +54,14 @@ final class Cfg {
                     android.content.pm.PackageManager.DONT_KILL_APP);
     }
 
-    static int soundRaw(Context c, int prayer) { return p(c).getInt("snd" + prayer, prayer == 1 ? 0 : 1); }
+    static int soundRaw(Context c, int prayer) {
+        int s = p(c).getInt("snd" + prayer, prayer == 1 ? 0 : 1);
+        // 2..8 were the built-in adhan set that is no longer inside the app. A phone that still carries one
+        // of those values would schedule an alarm the player cannot open, so it is read as the recording
+        // those sounds were replaced with.
+        if (s != 0 && s != 1 && s != 9 && s != 10) s = 1;
+        return s;
+    }
     static boolean muted(Context c, int prayer) { return p(c).getBoolean("mute" + prayer, false); }
     static void setMuted(Context c, int prayer, boolean m) { p(c).edit().putBoolean("mute" + prayer, m).apply(); }
     /** Effective sound: a muted prayer keeps its notification but plays no adhan (id 10). */

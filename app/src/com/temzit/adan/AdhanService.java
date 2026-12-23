@@ -45,8 +45,9 @@ public class AdhanService extends Service {
     @Override public IBinder onBind(Intent i) { return null; }
 
     @Override public int onStartCommand(Intent in, int flags, int startId) {
-        if (in != null && "stop".equals(in.getAction())) { stopSelf(); return START_NOT_STICKY; }
-        int prayer = in == null ? 0 : in.getIntExtra("prayer", 0);
+        if (in == null) { stopSelf(); return START_NOT_STICKY; }
+        if ("stop".equals(in.getAction())) { stopSelf(); return START_NOT_STICKY; }
+        int prayer = Math.max(0, Math.min(Cfg.PRAYERS.length - 1, in.getIntExtra("prayer", 0)));
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
         NotificationChannel ch = new NotificationChannel(CH, L.t(AdhanService.this, "الأذان"), NotificationManager.IMPORTANCE_DEFAULT);
         ch.setSound(null, null);

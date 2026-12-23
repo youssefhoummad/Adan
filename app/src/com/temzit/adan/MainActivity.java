@@ -9,7 +9,6 @@ import android.os.Handler;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
 import android.widget.TextView;
 import java.util.Calendar;
 import java.util.Locale;
@@ -17,7 +16,6 @@ import java.util.Locale;
 public class MainActivity extends Activity {
     @Override protected void attachBaseContext(android.content.Context base) { super.attachBaseContext(L.wrap(base)); }
     Ui ui;
-    int dayOffset = 0;
     TextView city, gDate, hDate, nextName, nextTime, countdown;
     LinearLayout[] rows = new LinearLayout[6];
     android.widget.ImageView[] bells = new android.widget.ImageView[6];
@@ -52,6 +50,14 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onPause() { super.onPause(); h.removeCallbacks(tick); }
+
+    /** A prayer row can open the sound chooser from this screen, so the picked adhan file lands here. */
+    @Override protected void onActivityResult(int req, int res, Intent data) {
+        if (req == SettingsActivity.REQ_FILE && res == RESULT_OK) {
+            SettingsActivity.applyPickedSound(this, data);
+            refresh();
+        }
+    }
 
     void build() {
         ui = new Ui(this);
@@ -132,11 +138,7 @@ public class MainActivity extends Activity {
         setContentView(ui.page(this, root, 0));
     }
 
-    Calendar day() {
-        Calendar c = Calendar.getInstance();
-        c.add(Calendar.DAY_OF_MONTH, dayOffset);
-        return c;
-    }
+    Calendar day() { return Calendar.getInstance(); }
 
     String hm(long t) {
         Calendar c = Calendar.getInstance();
@@ -173,8 +175,20 @@ public class MainActivity extends Activity {
         v.setClipToOutline(true);
     }
 
+    /** What the cached card image was built for, so a change of picture is picked up and nothing else is redone. */
+    String bgKey;
+    android.graphics.Bitmap bgBmp;
+
     /** Bundled default image, or the user's own image with a cheap blur (shrink and stretch). */
     android.graphics.Bitmap cardBitmap() {
+        String key = Cfg.cardBg(this) + "|" + Cfg.cardBgUri(this);
+        if (bgBmp != null && key.equals(bgKey)) return bgBmp;
+        bgBmp = loadCardBitmap();
+        bgKey = key;
+        return bgBmp;
+    }
+
+    android.graphics.Bitmap loadCardBitmap() {
         int mode = Cfg.cardBg(this);
         try {
             if (mode == 1)
@@ -242,7 +256,11 @@ public class MainActivity extends Activity {
             nextName.setText(L.t(this, Cfg.PRAYERS[pick]));
             nextTime.setText(hm(at));
             nextAt = at;
-            if (dayOffset == 0 && Calendar.getInstance().get(Calendar.DAY_OF_MONTH) == new java.util.Date(at).getDate()) {
+            Calendar atDay = Calendar.getInstance();
+            atDay.setTimeInMillis(at);
+            Calendar today = Calendar.getInstance();
+            if (atDay.get(Calendar.DAY_OF_YEAR) == today.get(Calendar.DAY_OF_YEAR)
+                    && atDay.get(Calendar.YEAR) == today.get(Calendar.YEAR)) {
                 rows[pick].setBackground(ui.shape(ui.accentBg, 20));
                 badges[pick].setVisibility(View.VISIBLE);
             }

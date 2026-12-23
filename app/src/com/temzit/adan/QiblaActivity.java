@@ -30,6 +30,8 @@ public class QiblaActivity extends Activity implements SensorEventListener {
 
     class Dial extends View {
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        final float[] o = new float[2], o2 = new float[2];
+        final Path tri = new Path();
         Dial(Context c) { super(c); }
         void pt(Canvas c, float cx, float cy, float r, double deg, float[] out) {
             double a = Math.toRadians(deg - 90);
@@ -38,7 +40,6 @@ public class QiblaActivity extends Activity implements SensorEventListener {
         }
         @Override protected void onDraw(Canvas c) {
             float w = getWidth(), h = getHeight(), r = Math.min(w, h) / 2f - ui.dp(16), cx = w / 2, cy = h / 2;
-            float[] o = new float[2], o2 = new float[2];
             double diff = QiblaActivity.this.diff;
             boolean aligned = Math.abs(diff) < 3;
             p.setStyle(Paint.Style.FILL);
@@ -82,7 +83,7 @@ public class QiblaActivity extends Activity implements SensorEventListener {
             p.setColor(0xFF000000);
             c.drawText("\uD83D\uDD4B", o[0], o[1] + ui.dp(12), p);
             // fixed pointer at top: the direction the phone faces
-            Path tri = new Path();
+            tri.reset();
             tri.moveTo(cx, cy - r - ui.dp(2));
             tri.lineTo(cx - ui.dp(9), cy - r - ui.dp(16));
             tri.lineTo(cx + ui.dp(9), cy - r - ui.dp(16));
@@ -130,11 +131,12 @@ public class QiblaActivity extends Activity implements SensorEventListener {
     @Override protected void onResume() { super.onResume(); haptics.reset(); haveFix = false; if (rot != null) sm.registerListener(this, rot, SensorManager.SENSOR_DELAY_UI); }
     @Override protected void onPause() { super.onPause(); sm.unregisterListener(this); }
 
+    final float[] rm = new float[9], ori = new float[3];
+
     @Override public void onSensorChanged(SensorEvent e) {
-        float[] m = new float[9], o = new float[3];
-        SensorManager.getRotationMatrixFromVector(m, e.values);
-        SensorManager.getOrientation(m, o);
-        float az = (float) Math.toDegrees(o[0]);
+        SensorManager.getRotationMatrixFromVector(rm, e.values);
+        SensorManager.getOrientation(rm, ori);
+        float az = (float) Math.toDegrees(ori[0]);
         if (haveFix) azimuth = azimuth + ((az - azimuth + 540) % 360 - 180) * 0.25f;
         else { azimuth = az; haveFix = true; }
         diff = (float) ((((bearing - azimuth) % 360) + 540) % 360 - 180);
